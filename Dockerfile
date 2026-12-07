@@ -105,11 +105,12 @@ RUN \
             pnpm config set registry https://registry.npmmirror.com ; \
         fi; \
         echo 'Downloading Chromium...' && \
+        apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/* && \
         unset PUPPETEER_SKIP_DOWNLOAD && \
         corepack enable pnpm && \
         pnpm --allow-build=rebrowser-puppeteer add rebrowser-puppeteer@$(cat /app/.puppeteer_version) --save-prod && \
         pnpm rb && \
-        pnpx rebrowser-puppeteer browsers install chrome ; \
+        pnpm exec rebrowser-puppeteer browsers install chrome ; \
     else \
         mkdir -p /app/node_modules/.cache/puppeteer ; \
     fi;
