@@ -1,7 +1,7 @@
 import type { Namespace } from '@/types';
 
 export const namespace: Namespace = {
-    name: 'Mofos',
-    url: 'www.mofos.com',
+    name: 'Aylo',
+    url: 'www.aylo.com',
     lang: 'en',
 };
