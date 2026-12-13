@@ -1,7 +1,7 @@
 import type { Namespace } from '@/types';
 
 export const namespace: Namespace = {
-    name: 'MGS動画',
-    url: 'mgstage.com',
-    lang: 'ja',
+    name: '5Kporn',
+    url: 'www.5kporn.com',
+    lang: 'en',
 };

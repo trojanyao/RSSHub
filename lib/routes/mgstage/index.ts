@@ -8,6 +8,11 @@ import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
 import { parseDate } from '@/utils/parse-date';
 
+const getRouteLimit = (ctx: { req: { query: (key: string) => string | undefined } }, defaultLimit: number) => {
+    const requested = Number.parseInt(ctx.req.query('limit') ?? '', 10);
+    return requested > 0 ? requested : defaultLimit;
+};
+
 const SITE_URL = 'https://www.mgstage.com';
 const DEFAULT_SEARCH = 'search_word=&sort=new&list_cnt=60&type=top';
 const REQUEST_HEADERS = {
@@ -137,8 +142,7 @@ async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
 
 async function handler(ctx: Context): Promise<Data> {
     const search = ctx.req.param('search') || DEFAULT_SEARCH;
-    const requestedLimit = Number.parseInt(ctx.req.query('limit') ?? '', 10);
-    const limit = requestedLimit > 0 ? requestedLimit : 20;
+    const limit = getRouteLimit(ctx, 20);
     const url = `${SITE_URL}/search/cSearch.php?${search}`;
 
     const html = await ofetch<string>(url, {
@@ -147,7 +151,11 @@ async function handler(ctx: Context): Promise<Data> {
     const $ = load(html);
     const docTitle = $('title').text().trim();
     const filterLabel = /^「([^」]+)」/.exec(docTitle)?.[1]?.trim();
-    const pageTitle = filterLabel ? `MGS動画 - ${filterLabel}` : 'MGS動画 - 新着';
+    const breadcrumbLabel = $('#center_column > ul > li')
+        .toArray()
+        .map((el) => $(el).text().replaceAll(/\s+/g, ' ').trim())
+        .findLast((text) => text && text !== '>' && text !== 'トップ' && text !== '単品動画' && !text.startsWith('検索結果を保存') && !text.startsWith('""'));
+    const pageTitle = breadcrumbLabel || filterLabel || 'MGS動画';
 
     const entries: ListEntry[] = $('.product_list_item')
         .toArray()
