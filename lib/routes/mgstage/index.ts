@@ -1,114 +1,181 @@
-import { DataItem, Route } from '@/types';
 import { load } from 'cheerio';
+import type { Context } from 'hono';
+import pMap from 'p-map';
 
-import logger from '@/utils/logger';
-import puppeteer from '@/utils/puppeteer';
+import type { Data, DataItem, Route } from '@/types';
+import { ViewType } from '@/types';
+import cache from '@/utils/cache';
+import ofetch from '@/utils/ofetch';
+import { parseDate } from '@/utils/parse-date';
+
+const SITE_URL = 'https://www.mgstage.com';
+const DEFAULT_SEARCH = 'search_word=&sort=new&list_cnt=60&type=top';
+const REQUEST_HEADERS = {
+    Cookie: 'adc=1',
+};
 
 export const route: Route = {
-    path: '/:search',
-    name: 'MGS動画',
+    path: ['/:search?', '/'],
+    name: '作品搜索',
     url: 'mgstage.com',
     maintainers: ['trojanyao'],
-    example: '/mgstage/search_word=&series%5B%5D=人妻ランジェリーナ_0&sort=new&list_cnt=120&type=top',
-    parameters: { search: '页面搜索参数,`cSearch.php?` 之后的部分' },
+    example: '/mgstage/search_word=&sort=new&list_cnt=60&type=top',
+    parameters: {
+        search: '页面搜索参数，`cSearch.php?` 之后的部分（省略时默认按最新排序）',
+    },
     description: 'MGS 動画作品更新',
     categories: ['multimedia'],
+    view: ViewType.Videos,
     features: {
-        //     requireConfig: false,
-        //     requirePuppeteer: false,
-        //     antiCrawler: false,
-        //     supportBT: false,
-        //     supportPodcast: false,
-        //     supportScihub: false,
+        requireConfig: false,
+        requirePuppeteer: false,
+        antiCrawler: false,
+        supportBT: false,
+        supportPodcast: false,
+        supportScihub: false,
+        nsfw: true,
     },
-    handler: async (ctx) => {
-        const { search } = ctx.req.param();
-
-        const url = `https://www.mgstage.com/search/cSearch.php?${search}`;
-
-        try {
-            // 导入 puppeteer 工具类并初始化浏览器实例（启用 stealth 降低风控命中）
-            const browser = await puppeteer({ stealth: true });
-            // 打开一个新标签页
-            const page = await browser.newPage();
-            // 设置成年确认 Cookie，绕过年龄确认拦截
-            await page.setCookie({
-                name: 'adc',
-                value: '1',
-                domain: '.mgstage.com',
-                path: '/',
-                httpOnly: false,
-                secure: true,
-                sameSite: 'Lax',
-            });
-            // 访问目标链接
-            const link = url;
-            // ofetch 请求会被自动记录，
-            // 但 puppeteer 请求不会
-            // 所以我们需要手动记录它们
-            logger.http(`Requesting ${link}`);
-            await page.goto(link, {
-                // 指定页面等待载入的时间
-                waitUntil: 'domcontentloaded',
-            });
-            // 获取页面的 HTML 内容
-            const response = await page.content();
-            // 关闭标签页
-            page.close();
-
-            const $ = load(response);
-
-            // 标题
-            const title = $('#center_column > ul > li:nth-child(7) > a').text().trim();
-
-            // 文章列表
-            const items: DataItem[] = $('.product_list_item')
-                .toArray()
-                .map((item) => {
-                    const foundItem = $(item);
-
-                    const a = foundItem.find('a.title');
-
-                    let imageUrl: string = '';
-                    const img = foundItem.find('h5 > a > img');
-                    const src = img.attr('src');
-                    if (src) {
-                        // 替换 pf_o2 为 pb_e
-                        imageUrl = src.replace('pf_o2', 'pb_e');
-                    }
-
-                    const previews = Array.from({ length: 20 })
-                        .map((_, idx) => {
-                            if (src) {
-                                const capSrc = src.replace('pf_o2', `cap_e_${idx}`);
-                                return `<img src="${capSrc}"/>`;
-                            }
-                            return '';
-                        })
-                        .join('');
-
-                    return {
-                        title: a.text().trim(),
-                        link: new URL(a.attr('href')!, 'https://www.mgstage.com').href,
-                        // pubDate: parseDate(foundItem?.find('div > ul > li.latest-release__headline')?.text()?.replace('年', '-')?.replace('月', '-')?.replace('日', '')),
-                        author: foundItem.find('a.actor_name').text(),
-                        description: `<img src="${imageUrl}"/>${previews}`,
-                    };
-                });
-
-            // 不要忘记关闭浏览器实例
-            await browser.close();
-
-            return {
-                title, // 源标题
-                link: url, // 源链接
-                description: `${title} 作品更新`,
-                language: 'ja',
-                item: items, // 文章列表
-            };
-        } catch (error) {
-            logger.error(error);
-            return null;
-        }
-    },
+    handler,
 };
+
+interface ListEntry {
+    title: string;
+    link: string;
+    fallbackCover?: string;
+    fallbackAuthor?: string;
+}
+
+async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
+    const cached = await cache.tryGet(`mgstage:product:${entry.link}`, async () => {
+        const html = await ofetch<string>(entry.link, {
+            headers: REQUEST_HEADERS,
+        });
+        const $ = load(html);
+
+        const coverUrl = $('a.link_magnify').attr('href') || $('.detail_photo img').attr('src') || entry.fallbackCover;
+        const sampleUrls = [
+            ...new Set(
+                $('#sample-photo a.sample_image')
+                    .toArray()
+                    .map((el) => $(el).attr('href'))
+                    .filter((href): href is string => Boolean(href))
+            ),
+        ];
+
+        let pubDateStr: string | undefined;
+        let actorText: string | undefined;
+        let makerText: string | undefined;
+        const categories: string[] = [];
+
+        $('.detail_data tr').each((_, tr) => {
+            const $tr = $(tr);
+            const label = $tr.find('th').text().trim();
+            const $td = $tr.find('td');
+
+            if (label.startsWith('配信開始日') || (!pubDateStr && label.startsWith('商品発売日'))) {
+                const match = /(\d{4}\/\d{1,2}\/\d{1,2})/.exec($td.text());
+                if (match?.[1]) {
+                    pubDateStr = match[1].replaceAll('/', '-');
+                }
+            } else if (label.startsWith('出演')) {
+                actorText = $td.text().replaceAll(/\s+/g, ' ').trim() || undefined;
+            } else if (label.startsWith('メーカー')) {
+                makerText = $td.text().replaceAll(/\s+/g, ' ').trim() || undefined;
+                if (makerText) {
+                    categories.push(makerText);
+                }
+            } else if (label.startsWith('シリーズ') || label.startsWith('レーベル')) {
+                const text = $td.text().replaceAll(/\s+/g, ' ').trim();
+                if (text) {
+                    categories.push(text);
+                }
+            } else if (label.startsWith('ジャンル')) {
+                for (const el of $td.find('a').toArray()) {
+                    const tag = $(el).text().trim();
+                    if (tag) {
+                        categories.push(tag);
+                    }
+                }
+            }
+        });
+
+        const descriptionParts: string[] = [];
+        if (coverUrl) {
+            descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
+        }
+        for (const imgUrl of sampleUrls) {
+            descriptionParts.push(`<p><img src="${imgUrl}" /></p>`);
+        }
+
+        const item: DataItem = {
+            title: entry.title,
+            link: entry.link,
+            description: descriptionParts.join(''),
+        };
+
+        if (pubDateStr) {
+            item.pubDate = parseDate(pubDateStr);
+        }
+        const author = actorText || entry.fallbackAuthor || makerText;
+        if (author) {
+            item.author = author;
+        }
+        const uniqueCategories = [...new Set(categories)];
+        if (uniqueCategories.length > 0) {
+            item.category = uniqueCategories;
+        }
+
+        return item;
+    });
+
+    if (!cached) {
+        throw new Error(`Failed to fetch MGS product: ${entry.link}`);
+    }
+
+    return cached;
+}
+
+async function handler(ctx: Context): Promise<Data> {
+    const search = ctx.req.param('search') || DEFAULT_SEARCH;
+    const requestedLimit = Number.parseInt(ctx.req.query('limit') ?? '', 10);
+    const limit = requestedLimit > 0 ? requestedLimit : 20;
+    const url = `${SITE_URL}/search/cSearch.php?${search}`;
+
+    const html = await ofetch<string>(url, {
+        headers: REQUEST_HEADERS,
+    });
+    const $ = load(html);
+    const docTitle = $('title').text().trim();
+    const filterLabel = /^「([^」]+)」/.exec(docTitle)?.[1]?.trim();
+    const pageTitle = filterLabel ? `MGS動画 - ${filterLabel}` : 'MGS動画 - 新着';
+
+    const entries: ListEntry[] = $('.product_list_item')
+        .toArray()
+        .slice(0, limit)
+        .map((item): ListEntry | undefined => {
+            const $item = $(item);
+            const a = $item.find('a.title').first();
+            const href = a.attr('href');
+            if (!href) {
+                return;
+            }
+            const src = $item.find('h5 > a > img').attr('src');
+            return {
+                title: a.text().trim(),
+                link: new URL(href, SITE_URL).href,
+                fallbackCover: src ? src.replace('pf_o2', 'pb_e') : undefined,
+                fallbackAuthor: $item.find('a.actor_name').text().trim() || undefined,
+            };
+        })
+        .filter((entry): entry is ListEntry => Boolean(entry));
+
+    const items = await pMap(entries, (entry) => fetchProductDetail(entry), { concurrency: 5 });
+
+    return {
+        title: pageTitle,
+        link: url,
+        description: `${pageTitle} 作品更新`,
+        language: 'ja',
+        item: items,
+    };
+}
