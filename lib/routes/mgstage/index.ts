@@ -1,95 +1,180 @@
 import { load } from 'cheerio';
 import type { Context } from 'hono';
+import pMap from 'p-map';
 
 import type { Data, DataItem, Route } from '@/types';
-import logger from '@/utils/logger';
-import { getPlaywrightPage } from '@/utils/playwright';
+import { ViewType } from '@/types';
+import cache from '@/utils/cache';
+import ofetch from '@/utils/ofetch';
+import { getRouteLimit } from '@/utils/route-limit';
+import { parseDate } from '@/utils/time';
+
+const SITE_URL = 'https://www.mgstage.com';
+const DEFAULT_SEARCH = 'search_word=&sort=new&list_cnt=60&type=top';
+const REQUEST_HEADERS = {
+    Cookie: 'adc=1',
+};
 
 export const route: Route = {
-    path: '/:search',
+    path: ['/:search?', '/'],
     name: '作品搜索',
     url: 'mgstage.com',
     maintainers: ['trojanyao'],
-    example: '/mgstage/search_word=&series%5B%5D=人妻ランジェリーナ_0&sort=new&list_cnt=120&type=top',
-    parameters: { search: '页面搜索参数，`cSearch.php?` 之后的部分' },
+    example: '/mgstage/search_word=&sort=new&list_cnt=60&type=top',
+    parameters: {
+        search: '页面搜索参数，`cSearch.php?` 之后的部分（省略时默认按最新排序）',
+    },
     description: 'MGS 動画作品更新',
     categories: ['multimedia'],
+    view: ViewType.Videos,
     features: {
         requireConfig: false,
-        requirePuppeteer: true,
-        antiCrawler: true,
+        requirePuppeteer: false,
+        antiCrawler: false,
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        nsfw: true,
     },
     handler,
 };
 
-async function handler(ctx: Context): Promise<Data> {
-    const { search } = ctx.req.param();
-    const url = `https://www.mgstage.com/search/cSearch.php?${search}`;
+interface ListEntry {
+    title: string;
+    link: string;
+    fallbackCover?: string;
+    fallbackAuthor?: string;
+}
 
-    logger.http(`Requesting ${url}`);
-    const { page, destroy } = await getPlaywrightPage(url, {
-        gotoConfig: {
-            waitUntil: 'domcontentloaded',
-        },
-        onBeforeLoad: async (page, context) => {
-            await context?.addCookies([
-                {
-                    name: 'adc',
-                    value: '1',
-                    domain: '.mgstage.com',
-                    path: '/',
-                    httpOnly: false,
-                    secure: true,
-                    sameSite: 'Lax',
-                },
-            ]);
-            await page.route('**/*', (route) => (route.request().resourceType() === 'document' ? route.continue() : route.abort()));
-        },
-    });
+async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
+    const cached = await cache.tryGet(`mgstage:product:${entry.link}`, async () => {
+        const html = await ofetch<string>(entry.link, {
+            headers: REQUEST_HEADERS,
+        });
+        const $ = load(html);
 
-    let response: string;
-    try {
-        response = await page.content();
-    } finally {
-        await destroy();
-    }
+        const coverUrl = $('a.link_magnify').attr('href') || $('.detail_photo img').attr('src') || entry.fallbackCover;
+        const sampleUrls = [
+            ...new Set(
+                $('#sample-photo a.sample_image')
+                    .toArray()
+                    .map((el) => $(el).attr('href'))
+                    .filter((href): href is string => Boolean(href))
+            ),
+        ];
 
-    const $ = load(response);
-    const title = $('#center_column > ul > li:nth-child(7) > a').text().trim() || 'MGS動画';
+        let pubDateStr: string | undefined;
+        let actorText: string | undefined;
+        let makerText: string | undefined;
+        const categories: string[] = [];
 
-    const items: DataItem[] = $('.product_list_item')
-        .toArray()
-        .map((item) => {
-            const foundItem = $(item);
-            const a = foundItem.find('a.title');
-            const img = foundItem.find('h5 > a > img');
-            const src = img.attr('src');
-            const imageUrl = src ? src.replace('pf_o2', 'pb_e') : '';
+        $('.detail_data tr').each((_, tr) => {
+            const $tr = $(tr);
+            const label = $tr.find('th').text().trim();
+            const $td = $tr.find('td');
 
-            const previews = src
-                ? Array.from({ length: 20 }, (_, idx) => {
-                      const capSrc = src.replace('pf_o2', () => `cap_e_${idx}`);
-                      return `<img src="${capSrc}"/>`;
-                  }).join('')
-                : '';
-
-            const cover = imageUrl ? `<img src="${imageUrl}"/>` : '';
-
-            return {
-                title: a.text().trim(),
-                link: new URL(a.attr('href')!, 'https://www.mgstage.com').href,
-                author: foundItem.find('a.actor_name').text().trim() || undefined,
-                description: `${cover}${previews}`,
-            };
+            if (label.startsWith('配信開始日') || (!pubDateStr && label.startsWith('商品発売日'))) {
+                const match = /(\d{4}\/\d{1,2}\/\d{1,2})/.exec($td.text());
+                if (match?.[1]) {
+                    pubDateStr = match[1].replaceAll('/', '-');
+                }
+            } else if (label.startsWith('出演')) {
+                actorText = $td.text().replaceAll(/\s+/g, ' ').trim() || undefined;
+            } else if (label.startsWith('メーカー')) {
+                makerText = $td.text().replaceAll(/\s+/g, ' ').trim() || undefined;
+                if (makerText) {
+                    categories.push(makerText);
+                }
+            } else if (label.startsWith('シリーズ') || label.startsWith('レーベル')) {
+                const text = $td.text().replaceAll(/\s+/g, ' ').trim();
+                if (text) {
+                    categories.push(text);
+                }
+            } else if (label.startsWith('ジャンル')) {
+                for (const el of $td.find('a').toArray()) {
+                    const tag = $(el).text().trim();
+                    if (tag) {
+                        categories.push(tag);
+                    }
+                }
+            }
         });
 
+        const descriptionParts: string[] = [];
+        if (coverUrl) {
+            descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
+        }
+        for (const imgUrl of sampleUrls) {
+            descriptionParts.push(`<p><img src="${imgUrl}" /></p>`);
+        }
+
+        const item: DataItem = {
+            title: entry.title,
+            link: entry.link,
+            description: descriptionParts.join(''),
+        };
+
+        if (pubDateStr) {
+            item.pubDate = parseDate(pubDateStr);
+        }
+        const author = actorText || entry.fallbackAuthor || makerText;
+        if (author) {
+            item.author = author;
+        }
+        const uniqueCategories = [...new Set(categories)];
+        if (uniqueCategories.length > 0) {
+            item.category = uniqueCategories;
+        }
+
+        return item;
+    });
+
+    if (!cached) {
+        throw new Error(`Failed to fetch MGS product: ${entry.link}`);
+    }
+
+    return cached;
+}
+
+async function handler(ctx: Context): Promise<Data> {
+    const search = ctx.req.param('search') || DEFAULT_SEARCH;
+    const limit = getRouteLimit(ctx, 20);
+    const url = `${SITE_URL}/search/cSearch.php?${search}`;
+
+    const html = await ofetch<string>(url, {
+        headers: REQUEST_HEADERS,
+    });
+    const $ = load(html);
+    const docTitle = $('title').text().trim();
+    const filterLabel = /^「([^」]+)」/.exec(docTitle)?.[1]?.trim();
+    const pageTitle = filterLabel ? `MGS動画 - ${filterLabel}` : 'MGS動画 - 新着';
+
+    const entries: ListEntry[] = $('.product_list_item')
+        .toArray()
+        .slice(0, limit)
+        .map((item): ListEntry | undefined => {
+            const $item = $(item);
+            const a = $item.find('a.title').first();
+            const href = a.attr('href');
+            if (!href) {
+                return;
+            }
+            const src = $item.find('h5 > a > img').attr('src');
+            return {
+                title: a.text().trim(),
+                link: new URL(href, SITE_URL).href,
+                fallbackCover: src ? src.replace('pf_o2', 'pb_e') : undefined,
+                fallbackAuthor: $item.find('a.actor_name').text().trim() || undefined,
+            };
+        })
+        .filter((entry): entry is ListEntry => Boolean(entry));
+
+    const items = await pMap(entries, (entry) => fetchProductDetail(entry), { concurrency: 5 });
+
     return {
-        title,
+        title: pageTitle,
         link: url,
-        description: `${title} 作品更新`,
+        description: `${pageTitle} 作品更新`,
         language: 'ja',
         item: items,
     };
