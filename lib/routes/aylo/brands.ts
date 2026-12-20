@@ -18,6 +18,15 @@ export const AYLO_BRANDS: Record<string, AyloBrandConfig> = {
         actorPath: '/pornstar',
         sitePath: '/site',
     },
+    bangbros: {
+        id: 'bangbros',
+        name: 'BangBros',
+        host: 'bangbros.com',
+        listPath: '/videos',
+        scenePath: '/video',
+        actorPath: '/model',
+        sitePath: '/site',
+    },
     mofos: {
         id: 'mofos',
         name: 'Mofos',
