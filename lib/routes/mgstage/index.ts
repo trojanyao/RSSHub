@@ -50,8 +50,10 @@ interface ListEntry {
     fallbackAuthor?: string;
 }
 
+const INFO_LABELS = new Set(['出演', 'メーカー', '収録時間', '品番', '配信開始日', '商品発売日', 'シリーズ', 'レーベル', 'ジャンル']);
+
 async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
-    const cached = await cache.tryGet(`mgstage:product:${entry.link}`, async () => {
+    const cached = await cache.tryGet(`mgstage:product:v2:${entry.link}`, async () => {
         const html = await ofetch<string>(entry.link, {
             headers: REQUEST_HEADERS,
         });
@@ -71,30 +73,52 @@ async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
         let actorText: string | undefined;
         let makerText: string | undefined;
         const categories: string[] = [];
+        const infoRows: string[] = [];
 
         $('.detail_data tr').each((_, tr) => {
             const $tr = $(tr);
-            const label = $tr.find('th').text().trim();
+            const rawLabel = $tr.find('th').text().trim();
+            const label = rawLabel.replace(/[：:]\s*$/, '');
             const $td = $tr.find('td');
 
-            if (label.startsWith('配信開始日') || (!pubDateStr && label.startsWith('商品発売日'))) {
+            if (INFO_LABELS.has(label)) {
+                const links = $td
+                    .find('a')
+                    .toArray()
+                    .map((el) => {
+                        const $a = $(el);
+                        const text = $a.text().replaceAll(/\s+/g, ' ').trim();
+                        const href = $a.attr('href');
+                        if (!text) {
+                            return '';
+                        }
+                        return href ? `<a href="${new URL(href, SITE_URL).href}">${text}</a>` : text;
+                    })
+                    .filter(Boolean);
+                const valueHtml = links.length > 0 ? links.join(' ') : $td.text().replaceAll(/\s+/g, ' ').trim();
+                if (valueHtml) {
+                    infoRows.push(`<tr><th align="right" style="text-align:right;white-space:nowrap;padding-right:8px;vertical-align:top;">${label}：</th><td>${valueHtml}</td></tr>`);
+                }
+            }
+
+            if (label === '配信開始日' || (!pubDateStr && label === '商品発売日')) {
                 const match = /(\d{4}\/\d{1,2}\/\d{1,2})/.exec($td.text());
                 if (match?.[1]) {
                     pubDateStr = match[1].replaceAll('/', '-');
                 }
-            } else if (label.startsWith('出演')) {
+            } else if (label === '出演') {
                 actorText = $td.text().replaceAll(/\s+/g, ' ').trim() || undefined;
-            } else if (label.startsWith('メーカー')) {
+            } else if (label === 'メーカー') {
                 makerText = $td.text().replaceAll(/\s+/g, ' ').trim() || undefined;
                 if (makerText) {
                     categories.push(makerText);
                 }
-            } else if (label.startsWith('シリーズ') || label.startsWith('レーベル')) {
+            } else if (label === 'シリーズ' || label === 'レーベル') {
                 const text = $td.text().replaceAll(/\s+/g, ' ').trim();
                 if (text) {
                     categories.push(text);
                 }
-            } else if (label.startsWith('ジャンル')) {
+            } else if (label === 'ジャンル') {
                 for (const el of $td.find('a').toArray()) {
                     const tag = $(el).text().trim();
                     if (tag) {
@@ -105,6 +129,9 @@ async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
         });
 
         const descriptionParts: string[] = [];
+        if (infoRows.length > 0) {
+            descriptionParts.push(`<table><tbody>${infoRows.join('')}</tbody></table>`);
+        }
         if (coverUrl) {
             descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
         }
