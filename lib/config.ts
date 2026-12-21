@@ -94,6 +94,7 @@ type ConfigEnvKeys =
     | `DISCOURSE_CONFIG_${string}`
     | `DISCUZ_COOKIE_${string}`
     | 'DISQUS_API_KEY'
+    | 'JAVBUS_FORUM_COOKIE'
     | 'DOUBAN_COOKIE'
     | 'EH_IPB_MEMBER_ID'
     | 'EH_IPB_PASS_HASH'
@@ -380,6 +381,9 @@ export type Config = {
     };
     discuz: {
         cookies: Record<string, string | undefined>;
+    };
+    javbus: {
+        forumCookie?: string;
     };
     disqus: {
         api_key?: string;
@@ -869,6 +873,9 @@ const calculateValue = () => {
         },
         discuz: {
             cookies: discuz_cookies,
+        },
+        javbus: {
+            forumCookie: envs.JAVBUS_FORUM_COOKIE,
         },
         disqus: {
             api_key: envs.DISQUS_API_KEY,
