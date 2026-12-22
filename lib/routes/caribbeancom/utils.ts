@@ -20,26 +20,55 @@ export async function fetchEucJpHtml(url: string): Promise<string> {
     return iconv.decode(Buffer.from(buffer), 'euc-jp');
 }
 
-export function extractMovieIds(html: string, limit: number): { pageTitle: string; movieIds: string[] } {
+export interface MovieEntry {
+    movieId: string;
+    releaseDate?: string;
+}
+
+export function extractMovieEntries(html: string, limit: number): { pageTitle: string; movies: MovieEntry[] } {
     const $ = load(html);
     const pageTitle = $('title').text().trim();
     const seen = new Set<string>();
-    const movieIds: string[] = [];
+    const movies: MovieEntry[] = [];
 
-    $('a[href^="/moviepages/"]').each((_, el) => {
-        if (movieIds.length >= limit) {
+    $('.entry').each((_, el) => {
+        if (movies.length >= limit) {
             return;
         }
-        const href = $(el).attr('href');
+        const $entry = $(el);
+        const href = $entry.find('a[href^="/moviepages/"]').first().attr('href');
         const match = href ? /^\/moviepages\/([\w-]+)\/index\.html/.exec(href) : null;
         if (!match?.[1] || seen.has(match[1])) {
             return;
         }
+        const dateText = $entry
+            .find('.entry-meta .meta-data')
+            .toArray()
+            .map((meta) => $(meta).text().trim())
+            .find((text) => /^\d{4}[-/]\d{2}[-/]\d{2}$/.test(text));
         seen.add(match[1]);
-        movieIds.push(match[1]);
+        movies.push({
+            movieId: match[1],
+            releaseDate: dateText,
+        });
     });
 
-    return { pageTitle, movieIds };
+    if (movies.length === 0) {
+        $('a[href^="/moviepages/"]').each((_, el) => {
+            if (movies.length >= limit) {
+                return;
+            }
+            const href = $(el).attr('href');
+            const match = href ? /^\/moviepages\/([\w-]+)\/index\.html/.exec(href) : null;
+            if (!match?.[1] || seen.has(match[1])) {
+                return;
+            }
+            seen.add(match[1]);
+            movies.push({ movieId: match[1] });
+        });
+    }
+
+    return { pageTitle, movies };
 }
 
 function toAbsoluteUrl(path: string): string {
@@ -49,7 +78,7 @@ function toAbsoluteUrl(path: string): string {
     return `${SITE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-export async function fetchMovieDetail(movieId: string): Promise<DataItem> {
+export async function fetchMovieDetail(movieId: string, releaseDate?: string): Promise<DataItem> {
     const link = `${SITE_URL}/moviepages/${movieId}/index.html`;
 
     const cached = await cache.tryGet(`caribbeancom:movie:${movieId}`, async () => {
@@ -58,7 +87,7 @@ export async function fetchMovieDetail(movieId: string): Promise<DataItem> {
 
         const title = $('h1').first().text().trim() || movieId;
         const desc = $('[itemprop="description"]').first().text().trim();
-        const dateText = $('[itemprop="uploadDate"]').first().text().trim() || $('[itemprop="uploadDate"]').first().attr('content')?.trim();
+        const dateText = $('[itemprop="uploadDate"]').first().text().trim() || $('[itemprop="uploadDate"]').first().attr('content')?.trim() || releaseDate;
 
         const authors = $('.movie-spec a[href^="/search_act/"], .movie-info a[href^="/search_act/"]')
             .toArray()
@@ -74,7 +103,7 @@ export async function fetchMovieDetail(movieId: string): Promise<DataItem> {
                     url: href ? toAbsoluteUrl(href) : undefined,
                 };
             })
-            .filter((author): author is { name: string; url: string | undefined } => Boolean(author));
+            .filter((author): author is { name: string; url: string | undefined } => author !== undefined);
 
         const categories = [
             ...new Set(
@@ -154,9 +183,16 @@ export async function fetchMovieDetail(movieId: string): Promise<DataItem> {
         throw new Error(`Failed to fetch Caribbeancom movie: ${movieId}`);
     }
 
+    if (!cached.pubDate && releaseDate) {
+        return {
+            ...cached,
+            pubDate: parseDate(releaseDate.replaceAll('/', '-')),
+        };
+    }
+
     return cached;
 }
 
-export function buildMovieItems(movieIds: string[]): Promise<DataItem[]> {
-    return pMap(movieIds, (movieId) => fetchMovieDetail(movieId), { concurrency: 5 });
+export function buildMovieItems(movies: MovieEntry[]): Promise<DataItem[]> {
+    return pMap(movies, (movie) => fetchMovieDetail(movie.movieId, movie.releaseDate), { concurrency: 5 });
 }

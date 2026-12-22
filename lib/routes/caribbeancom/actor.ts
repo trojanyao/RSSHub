@@ -4,7 +4,7 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Data, Route } from '@/types';
 import { ViewType } from '@/types';
 
-import { buildMovieItems, extractMovieIds, fetchEucJpHtml, getLimit, SITE_URL } from './utils';
+import { buildMovieItems, extractMovieEntries, fetchEucJpHtml, getLimit, SITE_URL } from './utils';
 
 export const route: Route = {
     path: '/actor/:id',
@@ -43,8 +43,8 @@ async function handler(ctx: Context): Promise<Data> {
     const limit = getLimit(ctx, 20);
     const actorUrl = `${SITE_URL}/search_act/${id}/1.html`;
     const html = await fetchEucJpHtml(actorUrl);
-    const { pageTitle, movieIds } = extractMovieIds(html, limit);
-    const items = await buildMovieItems(movieIds);
+    const { pageTitle, movies } = extractMovieEntries(html, limit);
+    const items = await buildMovieItems(movies);
 
     return {
         title: pageTitle || `カリビアンコム - ${id}`,
