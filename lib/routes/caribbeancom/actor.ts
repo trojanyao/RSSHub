@@ -25,7 +25,11 @@ export const route: Route = {
     },
     radar: [
         {
-            source: ['www.caribbeancom.com/search_act/:id/1.html', 'www.caribbeancom.com/search_act/:id/'],
+            source: ['www.caribbeancom.com/search_act/:id/*', 'www.caribbeancom.com/search_act/:id'],
+            target: '/actor/:id',
+        },
+        {
+            source: ['en.caribbeancom.com/eng/search_act/:id/*', 'en.caribbeancom.com/eng/search_act/:id'],
             target: '/actor/:id',
         },
     ],

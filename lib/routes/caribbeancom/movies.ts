@@ -25,8 +25,24 @@ export const route: Route = {
     },
     radar: [
         {
-            source: ['www.caribbeancom.com/', 'www.caribbeancom.com/listpages/all1.htm'],
+            title: 'Movies',
+            source: ['www.caribbeancom.com/', 'www.caribbeancom.com/index2.htm'],
             target: '/movies',
+        },
+        {
+            title: 'Category',
+            source: ['www.caribbeancom.com/listpages/:category'],
+            target: '/movies/:category',
+        },
+        {
+            title: 'Movies',
+            source: ['en.caribbeancom.com/', 'en.caribbeancom.com/eng/index.html', 'en.caribbeancom.com/eng/index2.htm'],
+            target: '/movies',
+        },
+        {
+            title: 'Category',
+            source: ['en.caribbeancom.com/eng/listpages/:category'],
+            target: '/movies/:category',
         },
     ],
     name: 'Movies',
@@ -35,9 +51,10 @@ export const route: Route = {
 };
 
 async function handler(ctx: Context): Promise<Data> {
-    const category = ctx.req.param('category') ?? 'all';
+    const rawCategory = ctx.req.param('category') ?? 'all';
+    const category = rawCategory.replace(/\d+\.html?$/i, '');
     if (!/^[\w-]+$/.test(category)) {
-        throw new InvalidParameterError(`Invalid Caribbeancom category: ${category}`);
+        throw new InvalidParameterError(`Invalid Caribbeancom category: ${rawCategory}`);
     }
 
     const limit = getLimit(ctx, 20);
