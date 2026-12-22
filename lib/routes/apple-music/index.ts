@@ -5,22 +5,79 @@ import type { Data, DataItem, Route } from '@/types';
 import ofetch from '@/utils/ofetch';
 import { parseDate } from '@/utils/parse-date';
 
+interface AppleMusicArtwork {
+    dictionary?: {
+        url?: string;
+    };
+}
+
+interface AppleMusicFeaturedContent {
+    heading?: string;
+    contentDescriptor?: {
+        url?: string;
+    };
+    artwork?: AppleMusicArtwork;
+    detailText?: {
+        headline?: string;
+        title?: string;
+        subtitle?: string;
+    };
+}
+
+interface AppleMusicSection {
+    itemKind?: string;
+    items?: Array<{
+        title?: string;
+        featuredContent?: AppleMusicFeaturedContent;
+    }>;
+}
+
+interface AppleMusicServerData {
+    data?: Array<{
+        data?: {
+            sections?: AppleMusicSection[];
+        };
+    }>;
+}
+
+function parseChineseDate(headline: string | undefined) {
+    if (!headline) {
+        return undefined;
+    }
+    const match = /(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(headline);
+    if (match) {
+        return parseDate(`${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`, 'YYYY-MM-DD');
+    }
+    return parseDate(headline);
+}
+
+function resolveArtworkUrl(artwork?: AppleMusicArtwork): string | undefined {
+    const template = artwork?.dictionary?.url;
+    if (!template) {
+        return undefined;
+    }
+    return template.replace('{w}', '632').replace('{h}', '632').replace('{c}', 'bb').replace('{f}', 'jpg');
+}
+
 export const route: Route = {
     path: '/:name/:id',
-    name: 'Apple Music',
+    name: '音乐人最新发布',
     url: 'music.apple.com',
     maintainers: ['trojanyao'],
     example: '/apple-music/taylor-swift/159260351',
-    parameters: { name: '音乐人名字（可在 AM 音乐人页面 URL 中找到）', id: '音乐人 ID（可在 AM 音乐人页面 URL 中找到）' },
+    parameters: {
+        name: '音乐人名字（可在 AM 音乐人页面 URL 中找到）',
+        id: '音乐人 ID（可在 AM 音乐人页面 URL 中找到）',
+    },
     description: 'Apple Music 音乐人最新发布',
     categories: ['multimedia'],
     features: {
-        //     requireConfig: false,
-        //     requirePuppeteer: false,
-        //     antiCrawler: false,
-        //     supportBT: false,
-        //     supportPodcast: false,
-        //     supportScihub: false,
+        requireConfig: false,
+        requirePuppeteer: false,
+        antiCrawler: false,
+        supportBT: false,
+        supportPodcast: false,
+        supportScihub: false,
     },
     radar: [
         {
@@ -33,53 +90,69 @@ export const route: Route = {
 
 async function handler(ctx: Context): Promise<Data> {
     const { name, id } = ctx.req.param();
+    let encodedName = name;
+    try {
+        encodedName = encodeURIComponent(decodeURIComponent(name));
+    } catch {
+        encodedName = encodeURIComponent(name);
+    }
 
-    const response = await ofetch(`https://music.apple.com/cn/artist/${name}/${id}`);
+    const pageUrl = `https://music.apple.com/cn/artist/${encodedName}/${id}`;
+    const response = await ofetch<string>(pageUrl);
     const $ = load(response);
 
-    // 音乐人名字
-    const artistName = $('div.artist-header__name-container > h1').text();
+    let artistName = $('h1').first().text().trim() || name;
+    const items: DataItem[] = [];
 
-    const items: DataItem[] = $('#scrollable-page > main > div > div.section.with-pinned-item > div.pinned-item > div.pinned-item-content')
-        .toArray()
-        .map((item) => {
-            const foundItem = $(item);
+    const rawServerData = $('#serialized-server-data').text().trim();
+    if (rawServerData) {
+        const parsed = JSON.parse(rawServerData) as AppleMusicServerData;
+        const sections = parsed.data?.[0]?.data?.sections ?? [];
 
-            const a = foundItem.find('a').first();
+        const headerTitle = sections.find((section) => section.itemKind === 'artistDetailHeader')?.items?.[0]?.title?.trim();
+        if (headerTitle) {
+            artistName = headerTitle;
+        }
 
-            let imageUrl: string | undefined;
-            const srcset = foundItem.find('picture > source:nth-child(1)').attr('srcset');
-            if (srcset) {
-                const entries = srcset.split(',');
-                for (const entry of entries) {
-                    const [url, width] = entry.trim().split(' ');
-                    if (width === '632w') {
-                        imageUrl = url;
-                        break;
-                    }
-                }
+        const featured = sections.find((section) => section.itemKind === 'artistFeaturedContentAndTracks')?.items?.[0]?.featuredContent;
+        if (featured?.detailText?.title && featured.contentDescriptor?.url) {
+            const imageUrl = resolveArtworkUrl(featured.artwork);
+            const headline = featured.detailText.headline?.trim();
+            const subtitle = featured.detailText.subtitle?.trim();
+
+            const descriptionParts: string[] = [];
+            if (imageUrl) {
+                descriptionParts.push(`<p><img src="${imageUrl}" /></p>`);
+            }
+            if (headline) {
+                descriptionParts.push(`<p>${headline}</p>`);
+            }
+            if (subtitle) {
+                descriptionParts.push(`<p>${subtitle}</p>`);
             }
 
-            return {
-                title: a.text(),
-                link: a.attr('href'),
-                pubDate: parseDate(foundItem?.find('div > ul > li.latest-release__headline')?.text()?.replace('年', '-')?.replace('月', '-')?.replace('日', '')),
-                description: `<img src="${imageUrl}"/>
-                <p>${foundItem?.find('div > ul > li.latest-release__headline')?.text()}</p>
-                <p>${foundItem.find('li.latest-release__subtitle').text()}</p>`,
+            const item: DataItem = {
+                title: featured.detailText.title.trim(),
+                link: featured.contentDescriptor.url,
+                description: descriptionParts.join(''),
             };
-        });
+
+            const pubDate = parseChineseDate(headline);
+            if (pubDate) {
+                item.pubDate = pubDate;
+            }
+
+            items.push(item);
+        }
+    }
 
     return {
-        // 源标题
         title: `${artistName} 最新发布`,
-        // 源链接
-        link: `https://music.apple.com/cn/artist/${name}/${id}`,
+        link: pageUrl,
         description: `Apple Music ${artistName} 最新发布`,
         logo: 'https://music.apple.com/assets/favicon/favicon-180.png',
         icon: 'https://music.apple.com/assets/favicon/favicon-180.png',
         language: 'zh-CN',
-        // 源文章
         item: items,
         allowEmpty: true,
     };
