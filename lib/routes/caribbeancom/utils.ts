@@ -78,15 +78,26 @@ function toAbsoluteUrl(path: string): string {
     return `${SITE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+function renderImageGrid(urls: string[], columns: number): string {
+    const rows: string[] = [];
+    for (let i = 0; i < urls.length; i += columns) {
+        const cells = urls
+            .slice(i, i + columns)
+            .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
+            .join('');
+        rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table><tbody>${rows.join('')}</tbody></table>`;
+}
+
 export async function fetchMovieDetail(movieId: string, releaseDate?: string): Promise<DataItem> {
     const link = `${SITE_URL}/moviepages/${movieId}/index.html`;
 
-    const cached = await cache.tryGet(`caribbeancom:movie:${movieId}`, async () => {
+    const cached = await cache.tryGet(`caribbeancom:movie:v9:${movieId}`, async () => {
         const html = await fetchEucJpHtml(link);
         const $ = load(html);
 
         const title = $('h1').first().text().trim() || movieId;
-        const desc = $('[itemprop="description"]').first().text().trim();
         const dateText = $('[itemprop="uploadDate"]').first().text().trim() || $('[itemprop="uploadDate"]').first().attr('content')?.trim() || releaseDate;
 
         const authors = $('.movie-spec a[href^="/search_act/"], .movie-info a[href^="/search_act/"]')
@@ -138,25 +149,63 @@ export async function fetchMovieDetail(movieId: string, releaseDate?: string): P
             }
         }
 
-        const coverUrl = `${SITE_URL}/moviepages/${movieId}/images/l_l.jpg`;
-        const descriptionParts: string[] = [`<p><img src="${coverUrl}" /></p>`];
-        if (desc) {
-            descriptionParts.push(`<p>${desc.replaceAll('\n', '<br />')}</p>`);
+        let durationText: string | undefined;
+        let specDateText: string | undefined;
+        let specActorHtml: string | undefined;
+
+        $('.movie-spec').each((_, el) => {
+            const $el = $(el);
+            const specTitle = $el.find('.spec-title').first().text().trim();
+            const $content = $el.find('.spec-content').first();
+            const contentText = $content.text().replaceAll(/\s+/g, ' ').trim();
+            if (!specTitle || !contentText) {
+                return;
+            }
+            if (specTitle === '出演') {
+                const links = $content
+                    .find('a')
+                    .toArray()
+                    .map((aEl) => {
+                        const $a = $(aEl);
+                        const text = $a.text().trim();
+                        const href = $a.attr('href');
+                        if (!text) {
+                            return '';
+                        }
+                        return href ? `<a href="${toAbsoluteUrl(href)}">${text}</a>` : text;
+                    })
+                    .filter(Boolean);
+                specActorHtml = links.length > 0 ? links.join(' ') : contentText;
+            } else if (specTitle === '配信日') {
+                specDateText = contentText;
+            } else if (specTitle === '再生時間') {
+                durationText = contentText;
+            }
+        });
+
+        const infoRows: string[] = [];
+        if (specActorHtml) {
+            infoRows.push(`<tr><td dir="rtl" align="right" nowrap style="text-align:right;white-space:nowrap;">出演</td><td>&nbsp;&nbsp;&nbsp;</td><td>${specActorHtml}</td></tr>`);
         }
-        for (const imgUrl of largeImages) {
-            descriptionParts.push(`<p><img src="${imgUrl}" /></p>`);
+        const displayDate = specDateText || dateText;
+        if (displayDate) {
+            infoRows.push(`<tr><td dir="rtl" align="right" nowrap style="text-align:right;white-space:nowrap;">配信日</td><td>&nbsp;&nbsp;&nbsp;</td><td>${displayDate}</td></tr>`);
+        }
+        if (durationText) {
+            infoRows.push(`<tr><td dir="rtl" align="right" nowrap style="text-align:right;white-space:nowrap;">再生時間</td><td>&nbsp;&nbsp;&nbsp;</td><td>${durationText}</td></tr>`);
+        }
+
+        const coverUrl = `${SITE_URL}/moviepages/${movieId}/images/l_l.jpg`;
+        const descriptionParts: string[] = [];
+        if (infoRows.length > 0) {
+            descriptionParts.push(`<table><tbody>${infoRows.join('')}</tbody></table>`);
+        }
+        descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
+        if (largeImages.length > 0) {
+            descriptionParts.push(renderImageGrid(largeImages, 2));
         }
         if (thumbImages.length > 0) {
-            const columns = 6;
-            const rows: string[] = [];
-            for (let i = 0; i < thumbImages.length; i += columns) {
-                const cells = thumbImages
-                    .slice(i, i + columns)
-                    .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
-                    .join('');
-                rows.push(`<tr>${cells}</tr>`);
-            }
-            descriptionParts.push(`<table><tbody>${rows.join('')}</tbody></table>`);
+            descriptionParts.push(renderImageGrid(thumbImages, 6));
         }
 
         const item: DataItem = {
