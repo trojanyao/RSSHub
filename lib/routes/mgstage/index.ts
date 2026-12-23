@@ -52,8 +52,21 @@ interface ListEntry {
 
 const INFO_LABELS = new Set(['出演', 'メーカー', '収録時間', '品番', '配信開始日', '商品発売日', 'シリーズ', 'レーベル', 'ジャンル']);
 
+function renderTwoColumnGrid(urls: string[]): string {
+    const columns = 2;
+    const rows: string[] = [];
+    for (let i = 0; i < urls.length; i += columns) {
+        const cells = urls
+            .slice(i, i + columns)
+            .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
+            .join('');
+        rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table><tbody>${rows.join('')}</tbody></table>`;
+}
+
 async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
-    const cached = await cache.tryGet(`mgstage:product:v2:${entry.link}`, async () => {
+    const cached = await cache.tryGet(`mgstage:product:v7:${entry.link}`, async () => {
         const html = await ofetch<string>(entry.link, {
             headers: REQUEST_HEADERS,
         });
@@ -97,7 +110,9 @@ async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
                     .filter(Boolean);
                 const valueHtml = links.length > 0 ? links.join(' ') : $td.text().replaceAll(/\s+/g, ' ').trim();
                 if (valueHtml) {
-                    infoRows.push(`<tr><th align="right" style="text-align:right;white-space:nowrap;padding-right:8px;vertical-align:top;">${label}：</th><td>${valueHtml}</td></tr>`);
+                    infoRows.push(
+                        `<tr><td dir="rtl" align="right" nowrap style="text-align:right;white-space:nowrap;">${label}</td><td>&nbsp;&nbsp;&nbsp;</td><td>${valueHtml}</td></tr>`
+                    );
                 }
             }
 
@@ -135,8 +150,8 @@ async function fetchProductDetail(entry: ListEntry): Promise<DataItem> {
         if (coverUrl) {
             descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
         }
-        for (const imgUrl of sampleUrls) {
-            descriptionParts.push(`<p><img src="${imgUrl}" /></p>`);
+        if (sampleUrls.length > 0) {
+            descriptionParts.push(renderTwoColumnGrid(sampleUrls));
         }
 
         const item: DataItem = {
