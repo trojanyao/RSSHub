@@ -87,12 +87,14 @@ async function handler(ctx) {
                 });
 
                 logger.http(`Requesting ${pageUrl}`);
+                const timeout = Math.max(config.requestTimeout, 30000);
                 const [response] = await Promise.all([
                     page.waitForResponse((res) => res.url().includes('/web/aweme/post'), {
-                        timeout: config.requestTimeout,
+                        timeout,
                     }),
                     page.goto(pageUrl, {
                         waitUntil: 'domcontentloaded',
+                        timeout,
                     }),
                 ]);
 
