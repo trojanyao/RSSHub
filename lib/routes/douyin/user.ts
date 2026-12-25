@@ -49,33 +49,73 @@ async function handler(ctx) {
     const pageData = (await cache.tryGet(
         `douyin:user:${uid}`,
         async () => {
-            let postData;
             const browser = await puppeteer();
             const page = await browser.newPage();
-            await page.setRequestInterception(true);
-
-            page.on('request', (request) => {
-                request.resourceType() === 'document' || request.resourceType() === 'script' || request.resourceType() === 'xhr' ? request.continue() : request.abort();
-            });
-            page.on('response', async (response) => {
-                const request = response.request();
-                if (request.url().includes('/web/aweme/post') && !postData) {
-                    postData = await response.json();
+            try {
+                const cookieStr = config.douyin?.cookie || process.env.DOUYIN_COOKIE;
+                if (cookieStr) {
+                    const cookies = cookieStr
+                        .split(';')
+                        .map((pair) => pair.trim())
+                        .filter(Boolean)
+                        .map((pair) => {
+                            const idx = pair.indexOf('=');
+                            if (idx <= 0) {
+                                return undefined;
+                            }
+                            return {
+                                name: pair.slice(0, idx).trim(),
+                                value: pair.slice(idx + 1).trim(),
+                                domain: '.douyin.com',
+                                path: '/',
+                            };
+                        })
+                        .filter((c): c is { name: string; value: string; domain: string; path: string } => Boolean(c));
+                    if (cookies.length > 0) {
+                        await page.setCookie(...cookies);
+                    }
                 }
-            });
 
-            logger.http(`Requesting ${pageUrl}`);
-            await page.goto(pageUrl, {
-                waitUntil: 'networkidle2',
-            });
+                await page.setRequestInterception(true);
+                page.on('request', (request) => {
+                    const type = request.resourceType();
+                    if (type === 'document' || type === 'script' || type === 'xhr' || type === 'fetch') {
+                        request.continue();
+                    } else {
+                        request.abort();
+                    }
+                });
 
-            await browser.close();
+                logger.http(`Requesting ${pageUrl}`);
+                const [response] = await Promise.all([
+                    page.waitForResponse((res) => res.url().includes('/web/aweme/post'), {
+                        timeout: config.requestTimeout,
+                    }),
+                    page.goto(pageUrl, {
+                        waitUntil: 'domcontentloaded',
+                    }),
+                ]);
 
-            if (!postData) {
-                throw new Error('Empty post data. The request may be filtered by WAF.');
+                if (!response.ok()) {
+                    throw new Error(`Douyin API returned HTTP ${response.status()}. The request may be filtered by WAF.`);
+                }
+
+                let postData: PostData | undefined;
+                try {
+                    postData = (await response.json()) as PostData;
+                } catch {
+                    throw new Error(`Douyin API returned invalid JSON (HTTP ${response.status()}). The request may be filtered by WAF.`);
+                }
+
+                if (!postData) {
+                    throw new Error('Empty post data. The request may be filtered by WAF.');
+                }
+
+                return postData;
+            } finally {
+                await page.close();
+                await browser.close();
             }
-
-            return postData;
         },
         config.cache.routeExpire,
         false
@@ -92,7 +132,7 @@ async function handler(ctx) {
     const items = pageData.aweme_list.map((post) => {
         // parse video
         let videoList = post.video?.bit_rate?.map((item) => resolveUrl(item.play_addr.url_list.at(-1)));
-        if (relay) {
+        if (relay && videoList) {
             videoList = videoList.map((item) => proxyVideo(item, relay));
         }
         let duration = post.video?.duration;
@@ -114,11 +154,11 @@ async function handler(ctx) {
         const description = templates.desc({ desc, media });
 
         return {
-            title: post.desc.split('\n')[0],
+            title: post.desc?.split('\n')[0] || String(post.aweme_id),
             description,
             link: `https://www.douyin.com/video/${post.aweme_id}`,
             pubDate: parseDate(post.create_time * 1000),
-            category: post.video_tag.map((t) => t.tag_name),
+            category: post.video_tag?.map((t) => t.tag_name) ?? [],
         };
     });
 
