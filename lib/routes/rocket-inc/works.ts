@@ -1,0 +1,283 @@
+import { load } from 'cheerio';
+import type { Context } from 'hono';
+import pMap from 'p-map';
+
+import type { Data, DataItem, Route } from '@/types';
+import { ViewType } from '@/types';
+import cache from '@/utils/cache';
+import ofetch from '@/utils/ofetch';
+import { parseDate } from '@/utils/parse-date';
+import timezone from '@/utils/timezone';
+
+const SITE_URL = 'https://rocket-inc.net';
+
+const getRouteLimit = (ctx: { req: { query: (key: string) => string | undefined } }, defaultLimit: number) => {
+    const requested = Number.parseInt(ctx.req.query('limit') ?? '', 10);
+    return requested > 0 ? requested : defaultLimit;
+};
+
+function renderInfoTable(rows: Array<{ label: string; value: string }>): string {
+    if (rows.length === 0) {
+        return '';
+    }
+    const body = rows
+        .map((row) => `<tr><td dir="rtl" align="right" nowrap style="text-align:right;white-space:nowrap;">${row.label}</td><td>&nbsp;&nbsp;&nbsp;</td><td>${row.value}</td></tr>`)
+        .join('');
+    return `<table><tbody>${body}</tbody></table>`;
+}
+
+function renderTwoColumnGrid(urls: string[]): string {
+    const columns = 2;
+    const rows: string[] = [];
+    for (let i = 0; i < urls.length; i += columns) {
+        const cells = urls
+            .slice(i, i + columns)
+            .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
+            .join('');
+        rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table><tbody>${rows.join('')}</tbody></table>`;
+}
+
+function normalizeImageUrl(rawUrl: string): string {
+    const cleaned = rawUrl.replace(/^https?:\/\/i\d+\.wp\.com\//i, 'https://');
+    const queryIdx = cleaned.indexOf('?');
+    return queryIdx > 0 ? cleaned.slice(0, queryIdx) : cleaned;
+}
+
+async function fetchWorkDetail(link: string): Promise<DataItem> {
+    const cached = await cache.tryGet(`rocket-inc:work:${link}`, async () => {
+        const html = await ofetch<string>(link);
+        const $ = load(html);
+
+        const title =
+            $('h1')
+                .toArray()
+                .map((el) => $(el).text().replaceAll(/\s+/g, ' ').trim())
+                .find(Boolean) || link;
+
+        const infoRows: Array<{ label: string; value: string }> = [];
+        const authors: Array<{ name: string; url?: string }> = [];
+        const categories: string[] = [];
+        let streamingDate: Date | undefined;
+        let dvdDate: Date | undefined;
+
+        const $infoTable = $('table')
+            .toArray()
+            .map((el) => $(el))
+            .find(($tbl) => {
+                const txt = $tbl.text();
+                return txt.includes('品番') || txt.includes('女優名');
+            });
+
+        $infoTable?.find('tr').each((_, trEl) => {
+            const label = $(trEl).find('th').first().text().trim();
+            const $td = $(trEl).find('td').first();
+            if (!label || $td.length === 0) {
+                return;
+            }
+
+            const links = $td
+                .find('a')
+                .toArray()
+                .map((aEl) => {
+                    const $a = $(aEl);
+                    const text = $a.text().trim();
+                    const href = $a.attr('href')?.trim();
+                    return {
+                        text,
+                        url: href ? new URL(href, SITE_URL).href : undefined,
+                    };
+                })
+                .filter((entry) => Boolean(entry.text));
+
+            if (label === '先行配信日' || label === 'DVD発売日' || label === '発売日') {
+                const dateText = $td.text().replaceAll(/\s+/g, ' ').trim();
+                if (dateText) {
+                    const parsed = parseDate(dateText, 'YYYY年MM月DD日') ?? parseDate(dateText, 'YYYY年M月D日') ?? parseDate(dateText);
+                    if (parsed) {
+                        const jstDate = timezone(parsed, +9);
+                        if (label === '先行配信日') {
+                            streamingDate = jstDate;
+                        } else {
+                            dvdDate = jstDate;
+                        }
+                    }
+                    infoRows.push({ label, value: dateText });
+                }
+                return;
+            }
+
+            if (label === '女優名') {
+                const seen = new Set<string>();
+                const parts: string[] = [];
+                for (const entry of links) {
+                    if (seen.has(entry.text)) {
+                        continue;
+                    }
+                    seen.add(entry.text);
+                    authors.push({ name: entry.text, url: entry.url });
+                    parts.push(entry.url ? `<a href="${entry.url}">${entry.text}</a>` : entry.text);
+                }
+                if (parts.length > 0) {
+                    infoRows.push({ label, value: parts.join(' ') });
+                } else {
+                    const plain = $td.text().replaceAll(/\s+/g, ' ').trim();
+                    if (plain) {
+                        infoRows.push({ label, value: plain });
+                    }
+                }
+                return;
+            }
+
+            if (label === 'ジャンル名' || label === 'シリーズ名') {
+                const seen = new Set<string>();
+                const parts: string[] = [];
+                for (const entry of links) {
+                    if (seen.has(entry.text)) {
+                        continue;
+                    }
+                    seen.add(entry.text);
+                    categories.push(entry.text);
+                    parts.push(entry.url ? `<a href="${entry.url}">${entry.text}</a>` : entry.text);
+                }
+                if (parts.length > 0) {
+                    infoRows.push({ label, value: parts.join(' ') });
+                }
+                return;
+            }
+
+            if (links.length > 0) {
+                const parts = links.map((entry) => (entry.url ? `<a href="${entry.url}">${entry.text}</a>` : entry.text));
+                infoRows.push({ label, value: parts.join(' ') });
+                return;
+            }
+
+            const plainText = $td.text().replaceAll(/\s+/g, ' ').trim();
+            if (plainText) {
+                infoRows.push({ label, value: plainText });
+            }
+        });
+
+        const seenImgs = new Set<string>();
+        let coverUrl: string | undefined;
+        const sampleImages: string[] = [];
+
+        $('img').each((_, imgEl) => {
+            const rawSrc = $(imgEl).attr('data-src')?.trim() || $(imgEl).attr('src')?.trim();
+            if (!rawSrc || !rawSrc.includes('/wp-content/uploads/') || /rocketmark|logo|banner/i.test(rawSrc)) {
+                return;
+            }
+            const normalized = normalizeImageUrl(rawSrc);
+            if (seenImgs.has(normalized)) {
+                return;
+            }
+            seenImgs.add(normalized);
+
+            if (!coverUrl && /jacket/i.test(normalized)) {
+                coverUrl = normalized;
+            } else {
+                sampleImages.push(normalized);
+            }
+        });
+
+        if (!coverUrl && sampleImages.length > 0) {
+            coverUrl = sampleImages.shift();
+        }
+
+        const descriptionParts: string[] = [];
+        const infoHtml = renderInfoTable(infoRows);
+        if (infoHtml) {
+            descriptionParts.push(infoHtml);
+        }
+        if (coverUrl) {
+            descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
+        }
+        if (sampleImages.length > 0) {
+            descriptionParts.push(renderTwoColumnGrid(sampleImages));
+        }
+
+        const item: DataItem = {
+            title,
+            link,
+            description: descriptionParts.join(''),
+        };
+
+        const pubDate = streamingDate ?? dvdDate;
+        if (pubDate) {
+            item.pubDate = pubDate;
+        }
+        if (authors.length > 0) {
+            item.author = authors;
+        }
+        if (categories.length > 0) {
+            item.category = [...new Set(categories)];
+        }
+
+        return item;
+    });
+
+    if (!cached) {
+        throw new Error(`Failed to fetch ROCKET work: ${link}`);
+    }
+
+    return cached;
+}
+
+export const route: Route = {
+    path: ['/works', '/'],
+    categories: ['multimedia'],
+    view: ViewType.Videos,
+    example: '/rocket-inc/works',
+    features: {
+        requireConfig: false,
+        requirePuppeteer: false,
+        antiCrawler: false,
+        supportBT: false,
+        supportPodcast: false,
+        supportScihub: false,
+        nsfw: true,
+    },
+    radar: [
+        {
+            source: ['rocket-inc.net/works/', 'rocket-inc.net/'],
+            target: '/works',
+        },
+    ],
+    name: 'Works',
+    maintainers: ['trojanyao'],
+    handler: async (ctx: Context): Promise<Data> => {
+        const limit = getRouteLimit(ctx, 20);
+        const listUrl = `${SITE_URL}/works/`;
+        const html = await ofetch<string>(listUrl);
+        const $ = load(html);
+
+        const seen = new Set<string>();
+        const workUrls: string[] = [];
+
+        $('a[href*="/works/"]').each((_, el) => {
+            if (workUrls.length >= limit) {
+                return;
+            }
+            const href = $(el).attr('href')?.trim();
+            if (!href) {
+                return;
+            }
+            const url = new URL(href, SITE_URL).href;
+            if (!/^https:\/\/rocket-inc\.net\/works\/[^/?#]+\/?$/.test(url) || seen.has(url)) {
+                return;
+            }
+            seen.add(url);
+            workUrls.push(url);
+        });
+
+        const items = await pMap(workUrls, (workUrl) => fetchWorkDetail(workUrl), { concurrency: 5 });
+
+        return {
+            title: 'ROCKET - 作品一覧',
+            link: listUrl,
+            language: 'ja',
+            item: items,
+        };
+    },
+};
