@@ -1,8 +1,21 @@
-import { DataItem, Route } from '@/types';
+import type { DataItem, Route } from '@/types';
 import cache from '@/utils/cache';
 import ofetch from '@/utils/ofetch';
 import { load } from 'cheerio';
 import { parseDate } from '@/utils/parse-date';
+
+function renderTwoColumnGrid(urls: string[]): string {
+    const columns = 2;
+    const rows: string[] = [];
+    for (let i = 0; i < urls.length; i += columns) {
+        const cells = urls
+            .slice(i, i + columns)
+            .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
+            .join('');
+        rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table><tbody>${rows.join('')}</tbody></table>`;
+}
 
 export const route: Route = {
     path: '/:url',
@@ -48,7 +61,7 @@ export const route: Route = {
 
         const items = await Promise.all(
             list.map((item) =>
-                cache.tryGet(item.link ?? '', async () => {
+                cache.tryGet(`outvision-group:v2:${item.link ?? ''}`, async () => {
                     const response = await ofetch(item.link ?? '');
                     const $ = load(response);
 
@@ -68,15 +81,21 @@ export const route: Route = {
                         .join(' ');
                     const actressHTML = `<p>【女優】${actress}</p>`;
 
-                    // Images
-                    const headImgs = $('img.swiper-lazy')
-                        .toArray()
-                        .map((el) => $(el).attr('data-src'));
-
-                    const imgs = headImgs.map((img) => `<img src="${img}" />`).join('');
+                    // Images: first image as cover, remaining as 2-column centered grid
+                    const headImgs = [
+                        ...new Set(
+                            $('img.swiper-lazy')
+                                .toArray()
+                                .map((el) => $(el).attr('data-src')?.trim())
+                                .filter((src): src is string => Boolean(src))
+                        ),
+                    ];
+                    const [coverUrl, ...galleryImgs] = headImgs;
+                    const coverHTML = coverUrl ? `<p><img src="${coverUrl}" /></p>` : '';
+                    const galleryHTML = galleryImgs.length > 0 ? renderTwoColumnGrid(galleryImgs) : '';
 
                     item.pubDate = parseDate(pubDate) ?? null;
-                    item.description = `${pubDateHTML}${actressHTML}${imgs}`;
+                    item.description = `${pubDateHTML}${actressHTML}${coverHTML}${galleryHTML}`;
 
                     return item;
                 })
