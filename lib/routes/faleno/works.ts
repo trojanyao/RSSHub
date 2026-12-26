@@ -23,11 +23,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['faleno.jp/top/work/', 'faleno.jp/top/', 'faleno.jp/'],
+            source: ['faleno.jp/', 'faleno.jp/top', 'faleno.jp/top/work'],
             target: '/works',
         },
     ],

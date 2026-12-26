@@ -23,11 +23,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.nagae-style.com/', 'www.nagae-style.com/works/'],
+            source: ['www.nagae-style.com/', 'www.nagae-style.com/works'],
             target: '/works',
         },
     ],

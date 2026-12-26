@@ -49,11 +49,16 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.1pondo.tv/', 'www.1pondo.tv/list/'],
+            source: ['www.1pondo.tv/', 'www.1pondo.tv/list'],
+            target: '/movies',
+        },
+        {
+            source: ['en.1pondo.tv/', 'en.1pondo.tv/list'],
             target: '/movies',
         },
     ],

@@ -170,6 +170,7 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
@@ -178,7 +179,7 @@ export const route: Route = {
             target: '/',
         },
         {
-            source: ['www.choi-waru.com/:maker/'],
+            source: ['www.choi-waru.com/:maker'],
             target: '/:maker',
         },
     ],

@@ -253,11 +253,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.alicejapan.co.jp/top.php', 'www.alicejapan.co.jp/search_item.php', 'www.alicejapan.co.jp/'],
+            source: ['www.alicejapan.co.jp/', 'www.alicejapan.co.jp/top.php', 'www.alicejapan.co.jp/search_item.php'],
             target: '/works',
         },
     ],

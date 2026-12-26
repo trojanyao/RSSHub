@@ -163,11 +163,16 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.muramura.tv/list/', 'www.muramura.tv/'],
+            source: ['www.muramura.tv/', 'www.muramura.tv/list'],
+            target: '/movies',
+        },
+        {
+            source: ['en.muramura.tv/', 'en.muramura.tv/list'],
             target: '/movies',
         },
     ],

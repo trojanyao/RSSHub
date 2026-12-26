@@ -27,11 +27,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: Object.values(AYLO_BRANDS).map((brand) => ({
         title: `${brand.name} Site Scenes`,
-        source: [`${brand.host}${brand.sitePath}/:id`],
+        source: [`${brand.host}${brand.sitePath}/:id/:slug`, `${brand.host}${brand.sitePath}/:id`],
         target: `/${brand.id}/site/:id`,
     })),
     name: 'Site Scenes',

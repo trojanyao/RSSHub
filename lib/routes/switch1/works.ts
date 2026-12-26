@@ -141,11 +141,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['switch1.jp/web/', 'switch1.jp/web/bbs/board.php'],
+            source: ['switch1.jp/', 'switch1.jp/web', 'switch1.jp/web/bbs/board.php'],
             target: '/works',
         },
     ],

@@ -27,11 +27,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['faleno.jp/top/actress/:id/'],
+            source: ['faleno.jp/top/actress/:id'],
             target: '/actress/:id',
         },
     ],

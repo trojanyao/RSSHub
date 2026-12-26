@@ -23,11 +23,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.pornfidelity.com/episodes', 'www.pornfidelity.com/'],
+            source: ['www.pornfidelity.com/', 'www.pornfidelity.com/episodes'],
             target: '/episodes',
         },
     ],

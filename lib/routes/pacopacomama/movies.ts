@@ -200,11 +200,16 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.pacopacomama.com/list/', 'www.pacopacomama.com/'],
+            source: ['www.pacopacomama.com/', 'www.pacopacomama.com/list'],
+            target: '/movies',
+        },
+        {
+            source: ['en.pacopacomama.com/', 'en.pacopacomama.com/list'],
             target: '/movies',
         },
     ],

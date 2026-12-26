@@ -27,11 +27,18 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.dorcelclub.com/en/news-videos-x-marc-dorcel', 'www.dorcelclub.com/en/'],
+            source: [
+                'www.dorcelclub.com/',
+                'www.dorcelclub.com/en',
+                'www.dorcelclub.com/fr',
+                'www.dorcelclub.com/en/news-videos-x-marc-dorcel',
+                'www.dorcelclub.com/fr/nouvelles-videos-x-marc-dorcel',
+            ],
             target: '/scenes',
         },
     ],

@@ -23,11 +23,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.private.com/', 'www.private.com/scenes/'],
+            source: ['www.private.com/', 'www.private.com/scenes'],
             target: '/scenes',
         },
     ],

@@ -200,11 +200,16 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.10musume.com/list/', 'www.10musume.com/'],
+            source: ['www.10musume.com/', 'www.10musume.com/list'],
+            target: '/movies',
+        },
+        {
+            source: ['en.10musume.com/', 'en.10musume.com/list'],
             target: '/movies',
         },
     ],

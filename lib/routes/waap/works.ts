@@ -216,11 +216,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.waap.co.jp/work/search.php', 'www.waap.co.jp/top.php', 'www.waap.co.jp/'],
+            source: ['www.waap.co.jp/', 'www.waap.co.jp/top.php', 'www.waap.co.jp/work/search.php'],
             target: '/works',
         },
     ],

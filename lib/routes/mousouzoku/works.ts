@@ -203,19 +203,16 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.mousouzoku-av.com/works/list/:type/:id', 'www.mousouzoku-av.com/works/list/:type/:id/'],
-            target: '/works/list/:type/:id',
+            source: ['www.mousouzoku-av.com/works/list/:type/:id'],
+            target: '/works/list/:type/:id?',
         },
         {
-            source: ['www.mousouzoku-av.com/works/list/:type', 'www.mousouzoku-av.com/works/list/:type/'],
-            target: '/works/list/:type',
-        },
-        {
-            source: ['www.mousouzoku-av.com/top/', 'www.mousouzoku-av.com/'],
+            source: ['www.mousouzoku-av.com/', 'www.mousouzoku-av.com/top'],
             target: '/works/list/release',
         },
     ],

@@ -23,11 +23,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['dahlia-av.jp/', 'dahlia-av.jp/work/'],
+            source: ['dahlia-av.jp/', 'dahlia-av.jp/work'],
             target: '/works',
         },
     ],

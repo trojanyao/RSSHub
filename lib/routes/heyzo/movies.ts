@@ -17,11 +17,16 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
             source: ['www.heyzo.com/', 'www.heyzo.com/listpages/all_1'],
+            target: '/movies',
+        },
+        {
+            source: ['en.heyzo.com/', 'en.heyzo.com/listpages/all_1'],
             target: '/movies',
         },
     ],

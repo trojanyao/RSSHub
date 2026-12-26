@@ -27,11 +27,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['dahlia-av.jp/actress/:slug/', 'dahlia-av.jp/actress/:slug'],
+            source: ['dahlia-av.jp/actress/:slug'],
             target: '/actress/:slug',
         },
     ],

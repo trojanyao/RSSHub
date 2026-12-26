@@ -22,11 +22,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.naturalhigh.co.jp/', 'www.naturalhigh.co.jp/all/'],
+            source: ['www.naturalhigh.co.jp/', 'www.naturalhigh.co.jp/all'],
             target: '/works',
         },
     ],

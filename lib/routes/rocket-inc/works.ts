@@ -236,11 +236,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['rocket-inc.net/works/', 'rocket-inc.net/'],
+            source: ['rocket-inc.net/', 'rocket-inc.net/works'],
             target: '/works',
         },
     ],

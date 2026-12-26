@@ -27,11 +27,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.dorcelclub.com/en/pornstar/:slug'],
+            source: ['www.dorcelclub.com/en/pornstar/:slug', 'www.dorcelclub.com/fr/pornstar/:slug', 'www.dorcelclub.com/pornstar/:slug'],
             target: '/pornstar/:slug',
         },
     ],

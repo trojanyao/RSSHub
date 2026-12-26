@@ -41,12 +41,19 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['bbcpie.com/', 'bbcpie.com/top-rated'],
+            title: 'Latest Videos',
+            source: ['bbcpie.com/'],
             target: '/videos',
+        },
+        {
+            title: 'Top Rated',
+            source: ['bbcpie.com/top-rated'],
+            target: '/videos/top-rated',
         },
     ],
     name: 'Videos',

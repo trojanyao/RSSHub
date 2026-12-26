@@ -149,11 +149,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['www.dorceltv.com/en/', 'www.dorceltv.com/en/videos', 'www.dorceltv.com/videos', 'www.dorceltv.com/'],
+            source: ['www.dorceltv.com/', 'www.dorceltv.com/en', 'www.dorceltv.com/en/videos', 'www.dorceltv.com/videos', 'www.dorceltv.com/fr', 'www.dorceltv.com/fr/videos'],
             target: '/videos',
         },
     ],

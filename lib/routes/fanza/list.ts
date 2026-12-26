@@ -35,11 +35,12 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: [
         {
-            source: ['video.dmm.co.jp/:floor/list/'],
+            source: ['video.dmm.co.jp/:floor/list', 'video.dmm.co.jp/:floor'],
             target: '/:floor',
         },
     ],

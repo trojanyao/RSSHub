@@ -27,6 +27,7 @@ export const route: Route = {
         supportBT: false,
         supportPodcast: false,
         supportScihub: false,
+        supportRadar: true,
         nsfw: true,
     },
     radar: Object.values(AYLO_BRANDS).map((brand) => ({
