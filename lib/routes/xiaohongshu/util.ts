@@ -299,6 +299,13 @@ async function getUserWithCookie(url: string) {
 }
 
 // Add helper function to extract initial state
+function sanitizeJsStateToJson(script: string): string {
+    return script
+        .replaceAll('undefined', 'null')
+        .replaceAll(/new Set\((\[.*?\])\)/g, '$1')
+        .replaceAll(/new Map\((\[.*?\])\)/g, '$1');
+}
+
 function extractInitialState($) {
     let script = $('script')
         .filter((i, script) => {
@@ -307,8 +314,7 @@ function extractInitialState($) {
         })
         .text();
     script = script.slice('window.__INITIAL_STATE__='.length);
-    script = script.replaceAll('undefined', 'null');
-    return script;
+    return sanitizeJsStateToJson(script);
 }
 
 // Add helper function to extract initial SSR state
@@ -321,15 +327,14 @@ function extractInitialSsrState($) {
         .text();
     const match = script.match(/window\.__INITIAL_SSR_STATE__\s*=\s*(\{[\s\S]*?\})\s*(?:;|$)/);
     if (match) {
-        return match[1].replaceAll('undefined', 'null');
+        return sanitizeJsStateToJson(match[1]);
     }
     // Fallback: try simple extraction
     const startMarker = 'window.__INITIAL_SSR_STATE__=';
     const startIndex = script.indexOf(startMarker);
     if (startIndex !== -1) {
         script = script.slice(startIndex + startMarker.length);
-        script = script.replaceAll('undefined', 'null');
-        return script;
+        return sanitizeJsStateToJson(script);
     }
     throw new Error('Cannot extract __INITIAL_SSR_STATE__');
 }
