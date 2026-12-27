@@ -176,8 +176,10 @@ async function renderNotesFulltext(notes, urlPrex, displayLivePhoto) {
     }> = [];
     const promises = notes.flatMap((note) =>
         note.map(async ({ noteCard, id }) => {
-            const link = `${urlPrex}/${id}`;
-            const guid = `${urlPrex}/${noteCard.noteId}`;
+            const rawId = id || noteCard?.noteId || noteCard?.id || '';
+            const cleanNoteId = noteCard?.noteId || rawId.split('?')[0];
+            const link = rawId ? `${urlPrex}/${rawId}` : `${urlPrex}/${cleanNoteId}`;
+            const guid = cleanNoteId ? `${urlPrex}/${cleanNoteId}` : link;
             try {
                 const { title, description, pubDate, updated } = await getFullNote(link, displayLivePhoto);
                 return {
@@ -192,7 +194,7 @@ async function renderNotesFulltext(notes, urlPrex, displayLivePhoto) {
             } catch {
                 const coverUrl = noteCard.cover?.urlDefault || noteCard.cover?.infoList?.at(-1)?.url;
                 return {
-                    title: noteCard.displayTitle || noteCard.noteId,
+                    title: noteCard.displayTitle || cleanNoteId,
                     link,
                     description: coverUrl ? `<img src="${coverUrl}"><br>${noteCard.displayTitle || ''}` : noteCard.displayTitle || '',
                     author: noteCard.user.nickName,
@@ -295,26 +297,41 @@ async function getUserWithCookie(url: string) {
     const cookie = config.xiaohongshu.cookie;
     const res = await fetchWithProxy(url, cookie);
     const $ = load(res);
+    const coverLinks: Array<{ noteId: string; query: string }> = [];
     const queryByNoteId = new Map<string, string>();
     $('a.cover[href]').each((_, el) => {
         const href = $(el).attr('href')?.trim();
-        if (!href || !href.includes('?')) {
+        if (!href) {
             return;
         }
-        const match = /\/([a-f0-9]{24})(\?.*)$/i.exec(href);
+        const match = /\/([a-f0-9]{24})(\?.*)?$/i.exec(href);
         if (match) {
-            queryByNoteId.set(match[1], match[2]);
+            const noteId = match[1];
+            const query = match[2] ?? '';
+            coverLinks.push({ noteId, query });
+            if (query) {
+                queryByNoteId.set(noteId, query);
+            }
         }
     });
     const script = extractInitialState($);
     const state = JSON.parse(script);
-    for (const item of state.user.notes.flat()) {
-        const noteId = item.id || item.noteCard?.noteId;
-        const query = noteId ? queryByNoteId.get(noteId) : undefined;
-        if (query) {
-            item.id = `${noteId}${query}`;
-        } else if (item.xsecToken && noteId) {
-            item.id = `${noteId}?xsec_token=${encodeURIComponent(item.xsecToken)}&xsec_source=pc_user`;
+    const flatNotes = state.user.notes.flat();
+    for (const [index, item] of flatNotes.entries()) {
+        const fallbackCover = coverLinks[index];
+        const noteId = item.id || item.noteCard?.noteId || item.noteCard?.id || fallbackCover?.noteId || '';
+        const query = (noteId ? queryByNoteId.get(noteId) : undefined) || (fallbackCover?.noteId === noteId ? fallbackCover.query : '');
+        if (noteId) {
+            if (item.noteCard && !item.noteCard.noteId) {
+                item.noteCard.noteId = noteId;
+            }
+            if (query) {
+                item.id = `${noteId}${query}`;
+            } else if (item.xsecToken) {
+                item.id = `${noteId}?xsec_token=${encodeURIComponent(item.xsecToken)}&xsec_source=pc_user`;
+            } else {
+                item.id = noteId;
+            }
         }
     }
     return state.user;
