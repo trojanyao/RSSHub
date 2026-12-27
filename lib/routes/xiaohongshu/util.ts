@@ -171,23 +171,34 @@ async function renderNotesFulltext(notes, urlPrex, displayLivePhoto) {
         description: string;
         author: string;
         guid: string;
-        pubDate: Date;
-        updated: Date;
+        pubDate?: Date;
+        updated?: Date;
     }> = [];
     const promises = notes.flatMap((note) =>
         note.map(async ({ noteCard, id }) => {
             const link = `${urlPrex}/${id}`;
             const guid = `${urlPrex}/${noteCard.noteId}`;
-            const { title, description, pubDate, updated } = await getFullNote(link, displayLivePhoto);
-            return {
-                title,
-                link,
-                description,
-                author: noteCard.user.nickName,
-                guid,
-                pubDate,
-                updated,
-            };
+            try {
+                const { title, description, pubDate, updated } = await getFullNote(link, displayLivePhoto);
+                return {
+                    title,
+                    link,
+                    description,
+                    author: noteCard.user.nickName,
+                    guid,
+                    pubDate,
+                    updated,
+                };
+            } catch {
+                const coverUrl = noteCard.cover?.urlDefault || noteCard.cover?.infoList?.at(-1)?.url;
+                return {
+                    title: noteCard.displayTitle || noteCard.noteId,
+                    link,
+                    description: coverUrl ? `<img src="${coverUrl}"><br>${noteCard.displayTitle || ''}` : noteCard.displayTitle || '',
+                    author: noteCard.user.nickName,
+                    guid,
+                };
+            }
         })
     );
     data.push(...(await Promise.all(promises)));
@@ -284,16 +295,27 @@ async function getUserWithCookie(url: string) {
     const cookie = config.xiaohongshu.cookie;
     const res = await fetchWithProxy(url, cookie);
     const $ = load(res);
-    const paths = $('#userPostedFeeds > section > div > a.cover.ld.mask').map((i, item) => item.attributes[3].value);
+    const queryByNoteId = new Map<string, string>();
+    $('a.cover[href]').each((_, el) => {
+        const href = $(el).attr('href')?.trim();
+        if (!href || !href.includes('?')) {
+            return;
+        }
+        const match = /\/([a-f0-9]{24})(\?.*)$/i.exec(href);
+        if (match) {
+            queryByNoteId.set(match[1], match[2]);
+        }
+    });
     const script = extractInitialState($);
     const state = JSON.parse(script);
-    let index = 0;
     for (const item of state.user.notes.flat()) {
-        const path = paths[index];
-        if (path && path.includes('?')) {
-            item.id = item.id + path?.slice(path.indexOf('?'));
+        const noteId = item.id || item.noteCard?.noteId;
+        const query = noteId ? queryByNoteId.get(noteId) : undefined;
+        if (query) {
+            item.id = `${noteId}${query}`;
+        } else if (item.xsecToken && noteId) {
+            item.id = `${noteId}?xsec_token=${encodeURIComponent(item.xsecToken)}&xsec_source=pc_user`;
         }
-        index = index + 1;
     }
     return state.user;
 }
