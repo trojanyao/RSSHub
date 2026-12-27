@@ -17,7 +17,7 @@ const REQUEST_HEADERS = {
     Cookie: 'age_check_done=1',
 };
 const VALID_FILTERS = new Set(['maker', 'label', 'series', 'actress', 'genre', 'director']);
-const SKIP_LABELS = new Set(['ジャンル', 'レーベル', '関連タグ', '平均評価', 'お気に入り登録数']);
+const SKIP_LABELS = new Set(['ジャンル', 'レーベル', '監督', '関連タグ', '平均評価', 'お気に入り登録数']);
 
 const getRouteLimit = (ctx: { req: { query: (key: string) => string | undefined } }, defaultLimit: number) => {
     const requested = Number.parseInt(ctx.req.query('limit') ?? '', 10);
@@ -56,7 +56,7 @@ function upgradeSampleUrl(url: string): string {
 
 async function fetchMonoDetail(cid: string, fallbackTitle: string): Promise<DataItem> {
     const link = `${SITE_URL}/mono/dvd/-/detail/=/cid=${cid}/`;
-    const cached = await cache.tryGet(`fanza:mono:dvd:${cid}`, async () => {
+    const cached = await cache.tryGet(`fanza:mono:dvd:v2:${cid}`, async () => {
         const html = await ofetch<string>(link, { headers: REQUEST_HEADERS });
         const $ = load(html);
 
@@ -117,6 +117,23 @@ async function fetchMonoDetail(cid: string, fallbackTitle: string): Promise<Data
                 return;
             }
 
+            if (label === 'メーカー') {
+                const parts: string[] = [];
+                for (const entry of links) {
+                    const studioName = normalizeStudioName(entry.text);
+                    authors.push({ name: studioName, url: entry.url });
+                    parts.push(entry.url ? `<a href="${entry.url}">${studioName}</a>` : studioName);
+                }
+                if (parts.length > 0) {
+                    infoRows.push({ label, value: parts.join(' ') });
+                } else {
+                    const studioName = normalizeStudioName(rawValue);
+                    authors.push({ name: studioName });
+                    infoRows.push({ label, value: studioName });
+                }
+                return;
+            }
+
             if (label === '出演者') {
                 const seen = new Set<string>();
                 const parts: string[] = [];
@@ -125,7 +142,6 @@ async function fetchMonoDetail(cid: string, fallbackTitle: string): Promise<Data
                         continue;
                     }
                     seen.add(entry.text);
-                    authors.push({ name: entry.text, url: entry.url });
                     parts.push(entry.url ? `<a href="${entry.url}">${entry.text}</a>` : entry.text);
                 }
                 if (parts.length > 0) {

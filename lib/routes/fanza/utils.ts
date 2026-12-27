@@ -50,6 +50,8 @@ interface SampleImage {
 
 export interface FanzaContent {
     id: string;
+    makerContentId?: string | null;
+    duration?: number | null;
     floor?: string;
     title: string;
     description?: string | null;
@@ -61,6 +63,7 @@ export interface FanzaContent {
     } | null;
     sampleImages?: SampleImage[] | null;
     actresses?: NamedEntity[] | null;
+    directors?: NamedEntity[] | null;
     genres?: NamedEntity[] | null;
     maker?: NamedEntity | null;
     label?: NamedEntity | null;
@@ -92,6 +95,8 @@ const CONTENT_DETAIL_QUERY = `
 query FanzaContentDetail($id: ID!) {
     ppvContent(id: $id) {
         id
+        makerContentId
+        duration
         floor
         title
         description
@@ -107,6 +112,10 @@ query FanzaContentDetail($id: ID!) {
             largeImageUrl
         }
         actresses {
+            id
+            name
+        }
+        directors {
             id
             name
         }
@@ -189,12 +198,34 @@ export async function searchContentIds(floor: FloorConfig, limit: number, filter
 }
 
 export async function fetchContentDetail(id: string): Promise<FanzaContent | null> {
-    const cached = await cache.tryGet(`fanza:content:${id}`, async () => {
+    const cached = await cache.tryGet(`fanza:content:v2:${id}`, async () => {
         const data = await graphqlFetch<ContentDetailData>(CONTENT_DETAIL_QUERY, { id });
         return data.ppvContent ?? null;
     });
 
     return cached ?? null;
+}
+
+function renderInfoTable(rows: Array<{ label: string; value: string }>): string {
+    if (rows.length === 0) {
+        return '';
+    }
+    const body = rows
+        .map((row) => `<tr><td dir="rtl" align="right" nowrap style="text-align:right;white-space:nowrap;">${row.label}</td><td>&nbsp;&nbsp;&nbsp;</td><td>${row.value}</td></tr>`)
+        .join('');
+    return `<table><tbody>${body}</tbody></table>`;
+}
+
+function formatJstDate(isoString: string): string {
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) {
+        return isoString;
+    }
+    const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+    const y = jst.getUTCFullYear();
+    const m = String(jst.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(jst.getUTCDate()).padStart(2, '0');
+    return `${y}/${m}/${d}`;
 }
 
 function renderTwoColumnGrid(urls: string[]): string {
@@ -215,7 +246,43 @@ export function formatContentItem(content: FanzaContent, floorKey: string): Data
     const coverUrl = content.packageImage?.largeUrl || content.packageImage?.mediumUrl || undefined;
     const sampleUrls = (content.sampleImages ?? []).map((img) => img.largeImageUrl || img.imageUrl).filter((url): url is string => Boolean(url && url !== coverUrl));
 
+    const dateStr = content.deliveryStartDate || content.makerReleasedAt;
+    const infoRows: Array<{ label: string; value: string }> = [];
+
+    const actressLinks = (content.actresses ?? [])
+        .filter((actress) => actress.name)
+        .map((actress) => `<a href="${SITE_URL}/${floorKey}/list/?actress=${actress.id}&sort=date">${actress.name}</a>`);
+    if (actressLinks.length > 0) {
+        infoRows.push({ label: '出演者', value: actressLinks.join(' ') });
+    }
+    if (dateStr) {
+        infoRows.push({ label: '配信日', value: formatJstDate(dateStr) });
+    }
+    if (content.duration && content.duration > 0) {
+        infoRows.push({ label: '収録時間', value: `${Math.round(content.duration / 60)}分` });
+    }
+    if (content.series?.name) {
+        infoRows.push({
+            label: 'シリーズ',
+            value: `<a href="${SITE_URL}/${floorKey}/list/?series=${content.series.id}&sort=date">${content.series.name}</a>`,
+        });
+    }
+    if (content.maker?.name) {
+        infoRows.push({
+            label: 'メーカー',
+            value: `<a href="${SITE_URL}/${floorKey}/list/?maker=${content.maker.id}&sort=date">${normalizeStudioName(content.maker.name)}</a>`,
+        });
+    }
+    const productCode = content.makerContentId || content.id;
+    if (productCode) {
+        infoRows.push({ label: '品番', value: productCode });
+    }
+
     const descriptionParts: string[] = [];
+    const infoHtml = renderInfoTable(infoRows);
+    if (infoHtml) {
+        descriptionParts.push(infoHtml);
+    }
     if (coverUrl) {
         descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
     }
@@ -223,25 +290,17 @@ export function formatContentItem(content: FanzaContent, floorKey: string): Data
         descriptionParts.push(renderTwoColumnGrid(sampleUrls));
     }
 
-    const authors = (content.actresses ?? [])
-        .filter((actress) => actress.name)
-        .map((actress) => ({
-            name: actress.name,
-            url: `${SITE_URL}/${floorKey}/list/?actress=${actress.id}&sort=date`,
-        }));
-
-    if (authors.length === 0) {
-        if (content.label?.name) {
-            authors.push({
-                name: content.label.name,
-                url: `${SITE_URL}/${floorKey}/list/?label=${content.label.id}&sort=date`,
-            });
-        } else if (content.maker?.name) {
-            authors.push({
-                name: content.maker.name,
-                url: `${SITE_URL}/${floorKey}/list/?maker=${content.maker.id}&sort=date`,
-            });
-        }
+    const authors: Array<{ name: string; url?: string }> = [];
+    if (content.maker?.name) {
+        authors.push({
+            name: normalizeStudioName(content.maker.name),
+            url: `${SITE_URL}/${floorKey}/list/?maker=${content.maker.id}&sort=date`,
+        });
+    } else if (content.label?.name) {
+        authors.push({
+            name: normalizeStudioName(content.label.name),
+            url: `${SITE_URL}/${floorKey}/list/?label=${content.label.id}&sort=date`,
+        });
     }
 
     const categories = [...new Set([content.maker?.name, content.label?.name, content.series?.name, ...(content.genres?.map((genre) => genre.name) ?? [])].filter((name): name is string => Boolean(name)))];
@@ -253,7 +312,6 @@ export function formatContentItem(content: FanzaContent, floorKey: string): Data
         description: descriptionParts.join(''),
     };
 
-    const dateStr = content.deliveryStartDate || content.makerReleasedAt;
     if (dateStr) {
         item.pubDate = parseDate(dateStr);
     }
