@@ -197,17 +197,30 @@ export async function fetchContentDetail(id: string): Promise<FanzaContent | nul
     return cached ?? null;
 }
 
+function renderTwoColumnGrid(urls: string[]): string {
+    const columns = 2;
+    const rows: string[] = [];
+    for (let i = 0; i < urls.length; i += columns) {
+        const cells = urls
+            .slice(i, i + columns)
+            .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
+            .join('');
+        rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table><tbody>${rows.join('')}</tbody></table>`;
+}
+
 export function formatContentItem(content: FanzaContent, floorKey: string): DataItem {
     const link = `${SITE_URL}/${floorKey}/content/?id=${content.id}`;
     const coverUrl = content.packageImage?.largeUrl || content.packageImage?.mediumUrl || undefined;
-    const sampleUrls = (content.sampleImages ?? []).map((img) => img.largeImageUrl || img.imageUrl).filter((url): url is string => Boolean(url));
+    const sampleUrls = (content.sampleImages ?? []).map((img) => img.largeImageUrl || img.imageUrl).filter((url): url is string => Boolean(url && url !== coverUrl));
 
     const descriptionParts: string[] = [];
     if (coverUrl) {
         descriptionParts.push(`<p><img src="${coverUrl}" /></p>`);
     }
-    for (const imgUrl of sampleUrls) {
-        descriptionParts.push(`<p><img src="${imgUrl}" /></p>`);
+    if (sampleUrls.length > 0) {
+        descriptionParts.push(renderTwoColumnGrid(sampleUrls));
     }
 
     const authors = (content.actresses ?? [])
