@@ -197,7 +197,7 @@ export const route: Route = {
         const items = await pMap(videos, (video) => fetchVideoDetail(video.url, video.hqPreview), { concurrency: 5 });
 
         return {
-            title: 'DorcelTV - Latest Videos',
+            title: 'DorcelTV',
             link: listUrl,
             language: 'en',
             item: items,

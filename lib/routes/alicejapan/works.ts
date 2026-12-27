@@ -213,27 +213,27 @@ function buildListTarget(type: string): { url: string; title: string } {
         case 'reserve':
             return {
                 url: `${SITE_URL}/search_item.php?date_word=new_reserve`,
-                title: 'アリスJAPAN - 通販予約商品',
+                title: 'アリスJAPAN | 通販予約商品',
             };
         case 'dvd':
             return {
                 url: `${SITE_URL}/search_item.php?date_word=new_release&filter_have_dvd`,
-                title: 'アリスJAPAN - 通販新着商品',
+                title: 'アリスJAPAN | 通販新着商品',
             };
         case 'all':
             return {
                 url: `${SITE_URL}/search_item.php?date_word=new_release`,
-                title: 'アリスJAPAN - 新着商品',
+                title: 'アリスJAPAN',
             };
         case 'release':
             return {
                 url: `${SITE_URL}/search_item.php?date_word=new_release&filter_have_vod=t`,
-                title: 'アリスJAPAN - 新作動画',
+                title: 'アリスJAPAN',
             };
         default:
             return {
                 url: `${SITE_URL}/search_item.php?date_word=${encodeURIComponent(type)}`,
-                title: `アリスJAPAN - ${type}`,
+                title: `アリスJAPAN | ${type}`,
             };
     }
 }

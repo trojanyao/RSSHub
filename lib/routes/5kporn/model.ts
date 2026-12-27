@@ -54,7 +54,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildEpisodeItems(episodeUrls);
 
     return {
-        title: `${pageTitle || slug} - 5Kporn`,
+        title: `5Kporn | ${pageTitle || slug}`,
         link: modelUrl,
         language: 'en',
         item: items,

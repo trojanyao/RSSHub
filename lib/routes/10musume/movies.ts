@@ -229,7 +229,7 @@ export const route: Route = {
         );
 
         return {
-            title: '天然むすめ - 新着動画',
+            title: '天然むすめ',
             link: `${SITE_URL}/list/`,
             language: 'ja',
             item: items,

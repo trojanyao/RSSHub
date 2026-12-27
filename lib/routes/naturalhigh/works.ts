@@ -44,7 +44,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildWorkItems(workUrls);
 
     return {
-        title: 'NATURAL HIGH - 作品一覧',
+        title: 'NATURAL HIGH',
         link: listUrl,
         language: 'ja',
         item: items,

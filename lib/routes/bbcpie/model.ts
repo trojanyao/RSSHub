@@ -49,7 +49,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildVideoItems(videoPaths);
 
     return {
-        title: `${pageTitle || slug} - BBC Pie`,
+        title: `BBC Pie | ${pageTitle || slug}`,
         link: modelUrl,
         language: 'en',
         item: items,

@@ -75,7 +75,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildVideoItems(videoPaths);
 
     return {
-        title: `BBC Pie - ${config.label}`,
+        title: sort === 'latest' ? 'BBC Pie' : `BBC Pie | ${config.label}`,
         link: pageUrl,
         language: 'en',
         item: items,

@@ -65,7 +65,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildMovieItems(movies);
 
     return {
-        title: pageTitle || `カリビアンコム - ${category}`,
+        title: category === 'all' ? 'カリビアンコム' : `カリビアンコム | ${pageTitle || category}`,
         link: listUrl,
         language: 'ja',
         item: items,

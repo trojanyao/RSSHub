@@ -79,7 +79,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildMovieItems((data.Rows ?? []).slice(0, limit));
 
     return {
-        title: `一本道 - ${config.label}`,
+        title: type === 'newest' ? '一本道' : `一本道 | ${config.label}`,
         link: `${SITE_URL}${config.pagePath}`,
         language: 'ja',
         item: items,

@@ -217,8 +217,9 @@ export const route: Route = {
 
         const items = await pMap(entries, (entry) => fetchWorkDetail(entry.link, entry.title), { concurrency: 5 });
 
+        const cleanedMaker = docTitle.split(/[|｜-]/)[0]?.trim() || maker;
         return {
-            title: docTitle || 'DANDY GROUP',
+            title: maker ? `DANDY GROUP | ${cleanedMaker}` : 'DANDY GROUP',
             link: listUrl,
             language: 'ja',
             item: items,

@@ -42,7 +42,7 @@ export const route: Route = {
         const items = await buildEpisodeItems(episodeUrls);
 
         return {
-            title: 'PornFidelity - Latest Episodes',
+            title: 'PornFidelity',
             link: listUrl,
             language: 'en',
             item: items,

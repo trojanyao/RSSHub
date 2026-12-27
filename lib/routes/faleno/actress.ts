@@ -50,7 +50,7 @@ export const route: Route = {
         const items = await buildWorkItems(workUrls);
 
         return {
-            title: `${pageTitle} - FALENO`,
+            title: `FALENO | ${pageTitle}`,
             link: actressUrl,
             language: 'ja',
             item: items,

@@ -269,7 +269,7 @@ export const route: Route = {
         const items = await pMap(works, (work) => fetchWorkDetail(work.url, work.itemCode), { concurrency: 5 });
 
         return {
-            title: tlname ? `WAAP - ${tlname}` : 'WAAP - 新作作品',
+            title: tlname ? `WAAP | ${tlname}` : 'WAAP',
             link: listUrl,
             language: 'ja',
             item: items,

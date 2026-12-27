@@ -39,11 +39,11 @@ async function handler(ctx: Context): Promise<Data> {
     const limit = getLimit(ctx, 20);
     const listUrl = `${SITE_URL}/listpages/all_1`;
     const html = await fetchHeyzoHtml(listUrl);
-    const { pageTitle, movieIds } = extractMovieIds(html, limit);
+    const { movieIds } = extractMovieIds(html, limit);
     const items = await buildMovieItems(movieIds);
 
     return {
-        title: pageTitle || 'HEYZO - 新着動画',
+        title: 'HEYZO',
         link: listUrl,
         language: 'ja',
         item: items,

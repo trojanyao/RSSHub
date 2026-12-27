@@ -53,7 +53,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildEpisodeItems(episodeUrls);
 
     return {
-        title: '5Kporn - Latest Episodes',
+        title: '5Kporn',
         link: `${SITE_URL}/`,
         language: 'en',
         item: items,

@@ -187,7 +187,7 @@ export const route: Route = {
         const items = await pMap(entries, (entry) => fetchWorkDetail(entry.link, entry.cover, entry.date), { concurrency: 5 });
 
         return {
-            title: "DEEP'S - 新作",
+            title: "DEEP'S",
             link: SITE_URL,
             language: 'ja',
             item: items,

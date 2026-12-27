@@ -64,7 +64,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = (scenesData.result ?? []).slice(0, limit).map((release) => formatReleaseItem(brand, release));
 
     return {
-        title: `${actor?.name ?? id} - ${brand.name}`,
+        title: `${brand.name} | ${actor?.name ?? id}`,
         description: actor?.bio,
         link,
         language: 'en',

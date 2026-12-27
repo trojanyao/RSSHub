@@ -184,7 +184,7 @@ export const route: Route = {
         const items = (data.Rows ?? []).slice(0, limit).map((movie) => formatMovieItem(movie));
 
         return {
-            title: 'ムラムラってくる素人 - 新着動画',
+            title: 'ムラムラってくる素人',
             link: `${SITE_URL}/list/`,
             language: 'ja',
             item: items,

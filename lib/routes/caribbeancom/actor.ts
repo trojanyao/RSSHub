@@ -52,7 +52,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildMovieItems(movies);
 
     return {
-        title: pageTitle || `カリビアンコム - ${id}`,
+        title: `カリビアンコム | ${pageTitle || id}`,
         link: actorUrl,
         language: 'ja',
         item: items,

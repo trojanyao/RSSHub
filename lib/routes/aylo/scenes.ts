@@ -50,7 +50,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = (data.result ?? []).slice(0, limit).map((release) => formatReleaseItem(brand, release));
 
     return {
-        title: `${brand.name} - Latest Scenes`,
+        title: brand.name,
         link: `https://${brand.host}${brand.listPath}`,
         language: 'en',
         item: items,

@@ -229,7 +229,7 @@ export const route: Route = {
         );
 
         return {
-            title: 'パコパコママ - 新着動画',
+            title: 'パコパコママ',
             link: `${SITE_URL}/list/`,
             language: 'ja',
             item: items,

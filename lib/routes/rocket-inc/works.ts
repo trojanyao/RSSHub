@@ -275,7 +275,7 @@ export const route: Route = {
         const items = await pMap(workUrls, (workUrl) => fetchWorkDetail(workUrl), { concurrency: 5 });
 
         return {
-            title: 'ROCKET - 作品一覧',
+            title: 'ROCKET',
             link: listUrl,
             language: 'ja',
             item: items,

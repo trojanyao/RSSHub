@@ -60,7 +60,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildSceneItems(sceneUrls);
 
     return {
-        title: 'DorcelClub - Latest Scenes',
+        title: 'DorcelClub',
         link: listUrl,
         language: 'en',
         item: items,

@@ -230,7 +230,7 @@ export const route: Route = {
 
         const makerName = $('.tx-maker-name').first().text().trim();
         const pageTitle = $('title').first().text().split('|')[0]?.trim();
-        const feedTitle = makerName ? `妄想族 - ${makerName}` : pageTitle ? `妄想族 - ${pageTitle}` : '妄想族';
+        const feedTitle = makerName ? `妄想族 | ${makerName}` : id && pageTitle ? `妄想族 | ${pageTitle}` : '妄想族';
         const feedDescription = $('.tx-maker-description').first().text().trim() || $('meta[name="description"]').attr('content')?.trim();
 
         const seen = new Set<string>();

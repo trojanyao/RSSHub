@@ -54,7 +54,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildSceneItems(sceneUrls);
 
     return {
-        title: `${pageTitle || slug} - Private`,
+        title: `Private | ${pageTitle || slug}`,
         link: pornstarUrl,
         language: 'en',
         item: items,

@@ -42,7 +42,7 @@ export const route: Route = {
         const items = await buildWorkItems(workUrls);
 
         return {
-            title: 'FALENO - 作品一覧',
+            title: 'FALENO',
             link: listUrl,
             language: 'ja',
             item: items,

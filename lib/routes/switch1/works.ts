@@ -188,7 +188,7 @@ export const route: Route = {
         const items = await pMap(workUrls, (workUrl) => fetchWorkDetail(workUrl), { concurrency: 5 });
 
         return {
-            title: sca ? `SWITCH - WORKS (${sca})` : 'SWITCH - WORKS',
+            title: sca ? `SWITCH | ${sca}` : 'SWITCH',
             link: listUrl,
             language: 'ja',
             item: items,

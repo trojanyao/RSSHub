@@ -54,7 +54,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = await buildWorkItems(workUrls);
 
     return {
-        title: pageTitle ? `${pageTitle} - DAHLIA` : `${slug} - DAHLIA`,
+        title: `DAHLIA | ${pageTitle || slug}`,
         link: actressUrl,
         language: 'ja',
         item: items,

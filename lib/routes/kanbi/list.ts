@@ -218,7 +218,7 @@ export const route: Route = {
         const items = await pMap(productUrls, (productUrl) => fetchProductDetail(productUrl), { concurrency: 5 });
 
         return {
-            title: `${rawTitle} - KANBi`,
+            title: !rawTitle || rawTitle === '作品一覧' ? 'KANBi' : `KANBi | ${rawTitle}`,
             link: listUrl,
             language: 'ja',
             item: items,

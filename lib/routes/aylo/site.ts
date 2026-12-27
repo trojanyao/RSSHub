@@ -68,7 +68,7 @@ async function handler(ctx: Context): Promise<Data> {
     const siteSlug = slugify(collection.name);
 
     return {
-        title: `${collection.name} - ${brand.name}`,
+        title: `${brand.name} | ${collection.name}`,
         description: collection.description,
         link: `https://${brand.host}${brand.sitePath}/${siteSlug}`,
         language: 'en',
