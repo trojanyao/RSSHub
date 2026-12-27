@@ -4,7 +4,7 @@ import InvalidParameterError from '@/errors/types/invalid-parameter';
 import type { Data, Route } from '@/types';
 import { ViewType } from '@/types';
 
-import { extractFilterName, fetchContents, FILTERS, FLOORS, formatContentItem, getLimit, resolveFilter, resolveFloor, searchContentIds, SITE_URL } from './utils';
+import { extractFilterName, fetchContents, FILTERS, FLOORS, formatContentItem, getLimit, normalizeStudioName, resolveFilter, resolveFloor, searchContentIds, SITE_URL } from './utils';
 
 export const route: Route = {
     path: ['/:floor/:filterType/:id', '/:floor'],
@@ -71,7 +71,7 @@ async function handler(ctx: Context): Promise<Data> {
     const items = contents.map((content) => formatContentItem(content, floor.key));
 
     const filterName = extractFilterName(contents, filter);
-    const title = filter ? `FANZA ${floor.label} - ${filterName ?? `${filter.config.label} ${filter.id}`}` : `FANZA ${floor.label} - 新着`;
+    const title = filter ? normalizeStudioName(filterName ?? `${filter.config.label} ${filter.id}`) : `FANZA ${floor.label}`;
     const link = filter ? `${SITE_URL}/${floor.key}/list/?${filter.config.key}=${filter.id}&sort=date` : `${SITE_URL}/${floor.key}/list/?sort=date`;
 
     return {

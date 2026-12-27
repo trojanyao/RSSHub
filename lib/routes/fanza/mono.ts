@@ -10,6 +10,8 @@ import ofetch from '@/utils/ofetch';
 import { parseDate } from '@/utils/parse-date';
 import timezone from '@/utils/timezone';
 
+import { normalizeStudioName } from './utils';
+
 const SITE_URL = 'https://www.dmm.co.jp';
 const REQUEST_HEADERS = {
     Cookie: 'age_check_done=1',
@@ -262,7 +264,7 @@ export const route: Route = {
 
         const rawPageTitle = $('title').first().text().split(' - ')[0]?.trim() || '';
         const isGenericTitle = !rawPageTitle || /アダルトDVD|通販|FANZA/i.test(rawPageTitle);
-        const feedTitle = filterType && id && !isGenericTitle ? `FANZA 通販 | ${rawPageTitle}` : filterType && id ? `FANZA 通販 | ${filterType} ${id}` : 'FANZA 通販';
+        const feedTitle = filterType && id && !isGenericTitle ? normalizeStudioName(rawPageTitle) : filterType && id ? `${filterType} ${id}` : 'FANZA 通販';
 
         const seen = new Set<string>();
         const entries: Array<{ cid: string; title: string }> = [];

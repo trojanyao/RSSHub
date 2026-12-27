@@ -180,8 +180,8 @@ export async function graphqlFetch<T>(query: string, variables?: Record<string, 
 export async function searchContentIds(floor: FloorConfig, limit: number, filter?: { config: FilterConfig; id: string }): Promise<string[]> {
     const filterArg = filter ? `, filter: { ${filter.config.graphqlField}: { ids: [{ id: $filterId }] } }` : '';
     const query = filter
-        ? `query FanzaSearch($limit: Int!, $filterId: ID!) { legacySearchPPV(limit: $limit, floor: ${floor.enumValue}, sort: RELEASE_DATE${filterArg}) { result { contents { id title deliveryStartAt } } } }`
-        : `query FanzaSearch($limit: Int!) { legacySearchPPV(limit: $limit, floor: ${floor.enumValue}, sort: RELEASE_DATE) { result { contents { id title deliveryStartAt } } } }`;
+        ? `query FanzaSearch($limit: Int!, $filterId: ID!) { legacySearchPPV(limit: $limit, floor: ${floor.enumValue}, sort: DELIVERY_START_DATE, excludeUndelivered: true${filterArg}) { result { contents { id title deliveryStartAt } } } }`
+        : `query FanzaSearch($limit: Int!) { legacySearchPPV(limit: $limit, floor: ${floor.enumValue}, sort: DELIVERY_START_DATE, excludeUndelivered: true) { result { contents { id title deliveryStartAt } } } }`;
 
     const variables: Record<string, unknown> = filter ? { limit, filterId: filter.id } : { limit };
     const data = await graphqlFetch<SearchPPVData>(query, variables);
@@ -257,6 +257,26 @@ export function formatContentItem(content: FanzaContent, floorKey: string): Data
 export async function fetchContents(ids: string[]): Promise<FanzaContent[]> {
     const results = await pMap(ids, (id) => fetchContentDetail(id), { concurrency: 5 });
     return results.filter((content): content is FanzaContent => Boolean(content));
+}
+
+const COMMON_STUDIO_NAMES: Record<string, string> = {
+    'ケイ・エム・プロデュース': 'KM Produce',
+    マドンナ: 'Madonna',
+    ムーディーズ: 'MOODYZ',
+    'エスワン ナンバーワンスタイル': 'S1',
+    アイデアポケット: 'IdeaPocket',
+    アタッカーズ: 'Attackers',
+    プレミアム: 'PREMIUM',
+    フィッチ: 'Fitch',
+    ワンズファクトリー: 'WANZ FACTORY',
+    プレステージ: 'PRESTIGE',
+    'ソフト・オン・デマンド': 'SOD',
+    'SODクリエイト': 'SOD Create',
+};
+
+export function normalizeStudioName(name: string): string {
+    const trimmed = name.trim();
+    return COMMON_STUDIO_NAMES[trimmed] ?? trimmed;
 }
 
 export function extractFilterName(contents: FanzaContent[], filter?: { config: FilterConfig; id: string }): string | undefined {
