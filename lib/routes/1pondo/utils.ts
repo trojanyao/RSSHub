@@ -84,7 +84,7 @@ function extractAuthors(movie: OnePondoMovie): Array<{ name: string; url?: strin
                     url: `${SITE_URL}/list/?a=${id}`,
                 };
             })
-            .filter((author): author is { name: string; url: string } => Boolean(author));
+            .filter(Boolean);
 
         if (authors.length > 0) {
             return authors;
@@ -102,6 +102,19 @@ function extractAuthors(movie: OnePondoMovie): Array<{ name: string; url?: strin
     return undefined;
 }
 
+function renderTwoColumnGrid(urls: string[]): string {
+    const columns = 2;
+    const rows: string[] = [];
+    for (let i = 0; i < urls.length; i += columns) {
+        const cells = urls
+            .slice(i, i + columns)
+            .map((imgUrl) => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;"><img src="${imgUrl}" /></td>`)
+            .join('');
+        rows.push(`<tr>${cells}</tr>`);
+    }
+    return `<table><tbody>${rows.join('')}</tbody></table>`;
+}
+
 export function formatMovieItem(movie: OnePondoMovie, galleryImages: string[] = []): DataItem {
     const coverUrl = pickCoverUrl(movie);
 
@@ -112,8 +125,9 @@ export function formatMovieItem(movie: OnePondoMovie, galleryImages: string[] = 
     if (movie.Desc?.trim()) {
         descriptionParts.push(`<p>${movie.Desc.trim().replaceAll('\n', '<br />')}</p>`);
     }
-    for (const imgUrl of galleryImages) {
-        descriptionParts.push(`<p><img src="${imgUrl}" /></p>`);
+    const sampleImages = galleryImages.filter((url) => url !== coverUrl);
+    if (sampleImages.length > 0) {
+        descriptionParts.push(renderTwoColumnGrid(sampleImages));
     }
 
     const authors = extractAuthors(movie);
